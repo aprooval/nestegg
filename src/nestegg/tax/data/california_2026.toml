@@ -1,0 +1,99 @@
+# California resident personal income tax parameters, tax year 2026.
+# Every per-filing-status table uses keys: single, mfj, mfs, hoh.
+#
+# Sources (all .gov, retrieved 2026-10-17):
+#   [NEWS] FTB Tax News, "2026 Indexing" (CCPI inflation 3.4%)   https://www.ftb.ca.gov/about-ftb/newsroom/tax-news/index.html
+#   [540]  FTB 2025 Form 540 Booklet (exemption-credit phaseout, BHST)  https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html
+#   [SchP] FTB 2025 Schedule P (540) + instructions (AMT)       https://www.ftb.ca.gov/forms/2025/2025-540-p-instructions.html
+#   [SchCA] FTB 2025 Schedule CA (540) instructions (itemized limit, HSA)  https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html
+#   [EDD]  EDD 2026 rates (SDI 1.3%, no wage cap) + DE 231PS (10.23% stock supplemental)
+#          https://edd.ca.gov/en/payroll_taxes/rates_and_withholding/
+#
+# ESTIMATED values: FTB publishes the full 2026 table "in late December". Values marked
+# ESTIMATED below are the 2025 published amount x 1.034 (the 2026 CCPI factor FTB used for
+# brackets). Replace them once FTB publishes 2026 Schedule P / 540 instructions.
+
+year = 2026
+
+# [NEWS] Schedules X, Y, Z. MFS uses Schedule X.
+[brackets]
+single = [[0, 0.01], [11456, 0.02], [27157, 0.04], [42861, 0.06], [59498, 0.08], [75197, 0.093], [384109, 0.103], [460927, 0.113], [768213, 0.123]]
+mfj    = [[0, 0.01], [22912, 0.02], [54314, 0.04], [85722, 0.06], [118996, 0.08], [150394, 0.093], [768218, 0.103], [921854, 0.113], [1536426, 0.123]]
+mfs    = [[0, 0.01], [11456, 0.02], [27157, 0.04], [42861, 0.06], [59498, 0.08], [75197, 0.093], [384109, 0.103], [460927, 0.113], [768213, 0.123]]
+hoh    = [[0, 0.01], [22927, 0.02], [54316, 0.04], [70018, 0.06], [86654, 0.08], [102356, 0.093], [522385, 0.103], [626864, 0.113], [1044771, 0.123]]
+
+[standard_deduction]  # [NEWS]
+single = 5900
+mfj = 11800
+mfs = 5900
+hoh = 11800
+
+[capital_loss_limit]  # CA follows federal $3,000 / $1,500
+single = 3000
+mfj = 3000
+mfs = 1500
+hoh = 3000
+
+# [NEWS] amounts; [540] line 32 worksheet mechanics: each credit is reduced by $6 for
+# every $2,500 ($1,250 MFS), or fraction, of federal AGI over the threshold.
+[exemption_credit]
+personal_each = 158
+dependent_each = 491
+reduction_per_step = 6
+
+[exemption_credit.personal_count]
+single = 1
+mfj = 2
+mfs = 1
+hoh = 1
+
+[exemption_credit.step]
+single = 2500
+mfj = 2500
+mfs = 1250
+hoh = 2500
+
+[exemption_credit.agi_threshold]  # ESTIMATED (2025: 252,203 / 504,411 / 378,310)
+single = 260778
+mfj = 521561
+mfs = 260778
+hoh = 391173
+
+# [SchCA] Itemized Deductions Worksheet: reduce by the smaller of 80% of itemized
+# deductions or 6% of federal AGI over the threshold (same thresholds as above).
+[itemized_limitation]
+rate = 0.06
+max_fraction = 0.80
+
+[itemized_limitation.agi_threshold]  # ESTIMATED
+single = 260778
+mfj = 521561
+mfs = 260778
+hoh = 391173
+
+[behavioral_health_tax]  # [540] line 62: 1% of taxable income over $1M (not indexed)
+rate = 0.01
+threshold = 1000000
+
+# [SchP] line 24: TMT = 7% x (AMTI - exemption). Exemption phases out at 25%.
+[amt]
+rate = 0.07
+phaseout_rate = 0.25
+
+[amt.exemption]  # ESTIMATED (2025: 92,749 / 123,667 / 61,830)
+single = 95902
+mfj = 127872
+mfs = 63932
+hoh = 95902
+
+[amt.phaseout_start]  # ESTIMATED (2025: 347,808 / 463,745 / 231,868)
+single = 359634
+mfj = 479512
+mfs = 239752
+hoh = 359634
+
+[payroll]  # [EDD]
+sdi_rate = 0.013
+
+[withholding]  # [EDD] DE 231PS
+supplemental_stock_rate = 0.1023

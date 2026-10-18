@@ -1,0 +1,80 @@
+# Example profile. Copy to profiles/<you>_2026.toml (git-ignored) and fill in your numbers.
+# All amounts are full-year 2026 totals; use your latest paystub YTD and project to Dec 31.
+
+tax_year = 2026
+filing_status = "single"   # single | mfj | mfs | hoh
+dependents = 0
+
+[income]
+salary_and_bonus = 220000       # gross cash pay for the year, EXCLUDING RSU vests
+other_ordinary_income = 0
+taxable_interest = 1500         # bank/HYSA interest
+us_treasury_interest = 0        # T-bills/notes: federal-taxable, CA-exempt
+ordinary_dividends = 2000       # 1099-DIV box 1a (total)
+qualified_dividends = 1600      # 1099-DIV box 1b (subset of the above)
+realized_short_term_gains = 0   # other sales already made this year (negative = loss)
+realized_long_term_gains = 0
+short_term_loss_carryover = 0   # from last year's return, as positive numbers
+long_term_loss_carryover = 0
+iso_bargain_element = 0         # only if you exercise-and-hold ISOs (RSUs never go here)
+
+[pretax]                        # payroll deductions
+pretax_401k = 24500
+pretax_hsa_payroll = 4400
+pretax_section_125 = 3000       # medical/dental/vision premiums
+
+[deductions]
+property_tax = 0
+mortgage_interest = 0
+charitable = 0
+# state_income_tax_paid = 30000 # optional override; default = CA withholding + CA estimates + SDI
+deduction_method = "auto"       # auto | standard | itemized
+
+[payments]                      # projected full-year totals
+federal_withholding = 44000     # W-2 box 2 (includes the 22% withheld at each RSU vest)
+ca_withholding = 17500          # W-2 box 17 (includes 10.23% withheld at each RSU vest)
+federal_estimated_payments = 0
+ca_estimated_payments = 0
+
+# RSU vests DURING the tax year. FMV x shares is wage income whether or not you sell.
+[[rsu_vests]]
+date = 2026-02-15
+shares = 100
+fmv = 150.00
+
+[[rsu_vests]]
+date = 2026-05-15
+shares = 100
+fmv = 165.00
+
+[[rsu_vests]]
+date = 2026-08-15
+shares = 100
+fmv = 180.00
+
+# Shares you CURRENTLY HOLD (after sell-to-cover), from any year. For RSUs the basis is
+# FMV on the vest date. One entry per vest.
+[[lots]]
+acquired = 2025-08-15
+shares = 60
+basis_per_share = 120.00
+
+[[lots]]
+acquired = 2026-02-15
+shares = 63
+basis_per_share = 150.00
+
+[[lots]]
+acquired = 2026-05-15
+shares = 63
+basis_per_share = 165.00
+
+[[lots]]
+acquired = 2026-08-15
+shares = 63
+basis_per_share = 180.00
+
+[sale]                          # defaults for scenarios; CLI flags override
+price = 175.00
+date = 2026-11-15
+lot_method = "hifo"             # fifo | lifo | hifo | lofo

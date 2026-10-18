@@ -1,0 +1,120 @@
+# Federal individual income tax parameters, tax year 2026.
+# Every per-filing-status table uses keys: single, mfj, mfs, hoh.
+#
+# Sources (all .gov, retrieved 2026-10-17):
+#   [RP]   IRS Rev. Proc. 2025-32, sec. 4.01, .03, .10, .14   https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+#   [505]  IRS Pub. 505 (2026) - SALT cap, NIIT, Add'l Medicare  https://www.irs.gov/publications/p505
+#   [SchA] IRS Instructions for Schedule A - SALT phase-down 30%  https://www.irs.gov/instructions/i1040sca
+#   [6251] IRS Instructions for Form 6251                         https://www.irs.gov/instructions/i6251
+#   [409]  IRS Topic 409 - capital loss limit                     https://www.irs.gov/taxtopics/tc409
+#   [SSA]  SSA contribution and benefit base 2026                 https://www.ssa.gov/oact/cola/cbb.html
+#   [15]   IRS Pub. 15 - supplemental wage withholding            https://www.irs.gov/publications/p15
+
+year = 2026
+
+# [RP] Tables 1-4. Pairs are [bracket floor, rate].
+[brackets]
+single = [[0, 0.10], [12400, 0.12], [50400, 0.22], [105700, 0.24], [201775, 0.32], [256225, 0.35], [640600, 0.37]]
+mfj    = [[0, 0.10], [24800, 0.12], [100800, 0.22], [211400, 0.24], [403550, 0.32], [512450, 0.35], [768700, 0.37]]
+mfs    = [[0, 0.10], [12400, 0.12], [50400, 0.22], [105700, 0.24], [201775, 0.32], [256225, 0.35], [384350, 0.37]]
+hoh    = [[0, 0.10], [17700, 0.12], [67450, 0.22], [105700, 0.24], [201750, 0.32], [256200, 0.35], [640600, 0.37]]
+
+[standard_deduction]  # [RP] 4.14
+single = 16100
+mfj = 32200
+mfs = 16100
+hoh = 24150
+
+# [RP] 4.03 - long-term gains / qualified dividends stacked on top of ordinary income.
+[capital_gains.zero_rate_max]
+single = 49450
+mfj = 98900
+mfs = 49450
+hoh = 66200
+
+[capital_gains.fifteen_rate_max]
+single = 545500
+mfj = 613700
+mfs = 306850
+hoh = 579600
+
+[capital_loss_limit]  # [409]
+single = 3000
+mfj = 3000
+mfs = 1500
+hoh = 3000
+
+# [RP] 4.10. Phase-out rate is 50% for 2026 (P.L. 119-21); consistent with RP's
+# "complete phaseout" amounts, e.g. single 500,000 + 90,100 / 0.5 = 680,200.
+[amt]
+phaseout_rate = 0.50
+low_rate = 0.26
+high_rate = 0.28
+
+[amt.exemption]
+single = 90100
+mfj = 140200
+mfs = 70100
+hoh = 90100
+
+[amt.phaseout_start]
+single = 500000
+mfj = 1000000
+mfs = 500000
+hoh = 500000
+
+[amt.high_rate_threshold]  # excess AMTI above which 28% applies
+single = 244500
+mfj = 244500
+mfs = 122250
+hoh = 244500
+
+# [505] / [SchA]. Cap reduced by 30% of MAGI over the threshold, not below the floor.
+[salt]
+phasedown_rate = 0.30
+
+[salt.cap]
+single = 40400
+mfj = 40400
+mfs = 20200
+hoh = 40400
+
+[salt.phasedown_magi]
+single = 505000
+mfj = 505000
+mfs = 252500
+hoh = 505000
+
+[salt.floor]
+single = 10000
+mfj = 10000
+mfs = 5000
+hoh = 10000
+
+[niit]  # [505] 3.8% of lesser of NII or MAGI over threshold
+rate = 0.038
+
+[niit.threshold]
+single = 200000
+mfj = 250000
+mfs = 125000
+hoh = 200000
+
+[additional_medicare]  # [505] 0.9% of Medicare wages over threshold
+rate = 0.009
+employer_withholding_threshold = 200000  # employer withholds above this regardless of status
+
+[additional_medicare.threshold]
+single = 200000
+mfj = 250000
+mfs = 125000
+hoh = 200000
+
+[payroll]  # [SSA]
+social_security_rate = 0.062
+social_security_wage_base = 184500
+medicare_rate = 0.0145
+
+[withholding]  # [15]
+supplemental_rate = 0.22
+supplemental_rate_over_1m = 0.37
