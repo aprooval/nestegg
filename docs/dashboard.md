@@ -8,6 +8,10 @@ Generate a single private HTML report:
 
 Open the result in Safari. The file includes all data, styles, scripts, and SVG
 charts. No external fonts, scripts, analytics, credentials, or web server are used.
+Dark mode uses neutral gray backgrounds, surfaces, borders, and text, with a
+restrained green accent. Asset, liability, and payoff-chart colors stay distinct
+across both themes.
+
 The content security policy prohibits network connections. Financial snapshots,
 reports, and preview screenshots belong in git-ignored `profiles/`.
 
