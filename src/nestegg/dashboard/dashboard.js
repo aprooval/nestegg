@@ -99,7 +99,7 @@
       if (visibleUnknown > .005) breakdown.push(`${money(visibleUnknown,true)} visible balances with unconfirmed tax treatment`);
       if (unavailable > .005) breakdown.push(`${money(unavailable,true)} unavailable account balances`);
       $('asset-note').innerHTML = `<strong>${money(unknown,true)} total unclassified</strong><br>${breakdown.join('<br>')}`;
-    } else $('asset-note').textContent = 'Four categories, one picture. Select a category to filter the account list.';
+    } else $('asset-note').textContent = 'Select a category to filter accounts.';
   }
   function renderLiabilities() {donut('liability-chart', 'liability-legend', liabilityItems(), data.totals.liabilities, 'Liabilities');}
 
@@ -211,7 +211,7 @@
     const coverageIntro = hasGap
       ? `<div class="coverage-detail"><strong>Totals and account details have different coverage</strong><p>Monarch reports ${money(data.totals.assets,true)} in assets and ${money(data.totals.liabilities,true)} in liabilities. This connection supplies details for ${data.accounts.length} accounts. The unmatched ${money(c.asset_gap,true)} in assets and ${money(c.liability_gap,true)} in liabilities remain unclassified.</p></div>`
       : `<div class="coverage-detail"><strong>All reported balances reconcile</strong><p>The ${data.accounts.length} visible accounts reconcile to Monarch’s ${money(data.totals.assets,true)} in assets and ${money(data.totals.liabilities,true)} in liabilities. No unmatched account balance remains. Unconfirmed tax sources are listed separately below.</p></div>`;
-    $('coverage-details').innerHTML = `${coverageIntro}${c.hidden_count ? `<div class="coverage-detail"><strong>${c.hidden_count} accounts withheld by the data provider</strong><p>${escapeHTML(c.institutions.join(', '))}. Accounts visible in the Monarch app can still be unavailable through this connection. Reconnecting through a supported provider can make their details available here.</p><p>${link}</p></div>` : ''}${unconfirmed.length ? `<div class="coverage-detail"><strong>Unconfirmed tax sources</strong><ul>${unconfirmed.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ul></div>` : ''}<div class="coverage-detail"><strong>History stays historical</strong><p>The chart uses Monarch's reported snapshots, including earlier closed-account history. Changes in connected-account coverage can affect historical values. This is a saved snapshot, not a live account connection.</p></div>${data.notices.map(s=>`<p class="dialog-fine">${escapeHTML(s)}</p>`).join('')}`;
+    $('coverage-details').innerHTML = `${coverageIntro}${c.hidden_count ? `<div class="coverage-detail"><strong>${c.hidden_count} accounts withheld by the data provider</strong><p>${escapeHTML(c.institutions.join(', '))}. Accounts visible in the Monarch app can still be unavailable through this connection. Reconnecting through a supported provider can make their details available here.</p><p>${link}</p></div>` : ''}${unconfirmed.length ? `<div class="coverage-detail"><strong>Unconfirmed tax sources</strong><ul>${unconfirmed.map(s=>`<li>${escapeHTML(s)}</li>`).join('')}</ul></div>` : ''}<div class="coverage-detail"><strong>Historical data</strong><p>The chart uses Monarch's reported snapshots, including earlier closed-account history. Changes in connected-account coverage can affect historical values. This is a saved snapshot, not a live account connection.</p></div>${data.notices.map(s=>`<p class="dialog-fine">${escapeHTML(s)}</p>`).join('')}`;
   }
 
   function openClassifications() {

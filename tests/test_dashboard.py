@@ -110,7 +110,7 @@ def test_output_is_self_contained_and_script_data_is_escaped(tmp_path):
     source = tmp_path / "snapshot.json"
     source.write_text(json.dumps(raw))
     output = write_dashboard(source, tmp_path / "report.html")
-    assert output.exists() and "Asset mix" in output.read_text()
+    assert output.exists() and 'id="assets-title">Assets</h2>' in output.read_text()
 
 
 def test_mcp_wrappers_supported_and_errors_refused():
