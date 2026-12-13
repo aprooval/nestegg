@@ -14,6 +14,12 @@ python3 -m venv .venv
 cp profiles/example_2026.toml profiles/me_2026.toml   # git-ignored; put your real numbers here
 ```
 
+The example profile documents the inputs. Tax profiles require `tax_year` and
+`filing_status`; omitted optional income, deduction, and payment fields use the
+`Profile` defaults. Profile construction rejects unknown fields in those sections.
+Missing parameter files and malformed TOML raise their normal Python errors;
+loaders do not substitute a different year or repair the source.
+
 ## Use
 ```sh
 # Full breakdown for one sale, compared with not selling

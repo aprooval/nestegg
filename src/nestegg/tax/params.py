@@ -15,9 +15,6 @@ DATA_DIR = Path(__file__).parent / "data"
 @cache
 def load_params(jurisdiction: str, year: int) -> dict:
     path = DATA_DIR / f"{jurisdiction}_{year}.toml"
-    if not path.exists():
-        available = sorted(p.stem for p in DATA_DIR.glob("*.toml"))
-        raise FileNotFoundError(f"No parameters for {jurisdiction} {year}. Available: {available}")
     with path.open("rb") as f:
         return tomllib.load(f)
 
