@@ -21,7 +21,7 @@ def _sale_args(p: argparse.ArgumentParser) -> None:
 
 def _resolve(args):
     prof = load_profile(args.profile)
-    price = args.price or prof.default_sale_price
+    price = prof.default_sale_price if args.price is None else args.price
     when = args.date or prof.default_sale_date or date.today()
     method = args.method or prof.default_lot_method
     if price is None:

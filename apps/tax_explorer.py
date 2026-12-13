@@ -24,7 +24,13 @@ choice = st.sidebar.selectbox("Profile", paths, format_func=lambda p: p.name)
 prof = load_profile(choice)
 held = prof.shares_held
 
-price = st.sidebar.number_input("Sale price / share", min_value=0.0, value=float(prof.default_sale_price or 100.0), step=1.0)
+price = st.sidebar.number_input(
+    "Sale price / share", min_value=0.0,
+    value=float(prof.default_sale_price) if prof.default_sale_price is not None else None, step=1.0,
+)
+if price is None:
+    st.info("Enter a sale price in the sidebar to calculate the estimate.")
+    st.stop()
 when = st.sidebar.date_input("Sale date", value=prof.default_sale_date or date.today())
 method = st.sidebar.selectbox(
     "Lot selection", list(LOT_METHODS), index=list(LOT_METHODS).index(prof.default_lot_method),
