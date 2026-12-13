@@ -28,3 +28,12 @@
 .loan-recorded,.loan-projected{stroke-linejoin:round;stroke-linecap:round}.loan-forecast-area{fill:var(--bg);opacity:.55}.loan-present-line{stroke:var(--faint);stroke-width:1;opacity:.55}.loan-present-label{fill:var(--muted);font-family:inherit;font-size:9px}.loan-zero-label{fill:var(--muted);font-family:inherit;font-size:9px}
 .loan-stats{margin-top:13px;display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--muted)}.loan-stats strong{font-weight:500;color:var(--text)}.loan-history-note{font-size:9px;color:var(--muted);line-height:1.6;margin-top:9px}
 @media(max-width:760px){.loan-chart-grid{grid-template-columns:minmax(0,1fr);gap:24px}.loan-chart-card:nth-child(even):before{display:none}.loan-chart-card+.loan-chart-card{border-top:1px solid var(--line);padding-top:24px}.repayment-panel .panel-heading{flex-direction:column;align-items:flex-start;gap:12px}.repayment-intro{flex-direction:column;align-items:flex-start;gap:6px}.repayment-intro>span{text-align:left}.loan-line-legend{font-size:10px}.loan-history-note{font-size:10px}}
+
+.section-total{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.account-group{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;break-inside:avoid}
+.account-group-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.account-group-heading h3{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:500}
+.group-total{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.account-group .table-wrap{border:0;border-radius:0}
+#accounts table{min-width:480px}#accounts td:first-child{max-width:none}
+@media(max-width:440px){.section-total{font-size:15px}.account-group-heading{padding:14px 16px}}

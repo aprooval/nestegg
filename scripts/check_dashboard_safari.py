@@ -67,14 +67,26 @@ def main():
         command("POST", prefix + "/window/rect", {"width": 1440, "height": 1200, "x": 0, "y": 0})
         command("POST", prefix + "/url", {"url": args.report.resolve().as_uri()})
         js("document.documentElement.style.scrollBehavior='auto';return true;")
-        initial = js("return {net:document.getElementById('net-worth').textContent, width:innerWidth, height:innerHeight, overflow:document.documentElement.scrollWidth>innerWidth, charts:document.querySelectorAll('.donut svg').length, rows:document.querySelectorAll('#account-rows tr').length, loans:document.querySelectorAll('.loan-chart-card').length};")
+        initial = js("return {net:document.getElementById('net-worth').textContent, width:innerWidth, height:innerHeight, overflow:document.documentElement.scrollWidth>innerWidth, charts:document.querySelectorAll('.donut svg').length, rows:document.querySelectorAll('#accounts tr[data-balance]').length, loans:document.querySelectorAll('.loan-chart-card').length};")
         assert initial["net"] != "—", initial
         assert initial["charts"] == 2 and initial["rows"] > 0 and not initial["overflow"], initial
         print("Safari initial render:", initial)
-        reconciliation = js("const d=JSON.parse(document.getElementById('dashboard-data').textContent);const balances=[...document.querySelectorAll('#account-rows tr[data-balance]')].map(r=>Number(r.dataset.balance));return {assets:balances.filter(v=>v>0).reduce((a,b)=>a+b,0),liabilities:-balances.filter(v=>v<0).reduce((a,b)=>a+b,0),expected:d.totals};")
+        reconciliation = js("const d=JSON.parse(document.getElementById('dashboard-data').textContent);const balances=[...document.querySelectorAll('#accounts tr[data-balance]')].map(r=>Number(r.dataset.balance));return {assets:balances.filter(v=>v>0).reduce((a,b)=>a+b,0),liabilities:-balances.filter(v=>v<0).reduce((a,b)=>a+b,0),expected:d.totals};")
         assert abs(reconciliation["assets"] - reconciliation["expected"]["assets"]) < .005, reconciliation
         assert abs(reconciliation["liabilities"] - reconciliation["expected"]["liabilities"]) < .005, reconciliation
         print("Account sources and explicit unavailable-balance summaries reconcile to reported totals.")
+        grouping = js("return {groups:[...document.querySelectorAll('.account-group')].map(g=>({category:g.dataset.category,total:Number(g.querySelector('[data-group-total]').dataset.groupTotal),rows:[...g.querySelectorAll('tr[data-balance]')].map(r=>Number(r.dataset.balance))})),liabilities:[...document.querySelectorAll('#liability-accounts tr[data-balance]')].map(r=>Number(r.dataset.balance))};")
+        assert grouping["groups"] and all(g["rows"] for g in grouping["groups"]), grouping
+        assert all(all(v >= 0 for v in g["rows"]) and abs(sum(g["rows"]) - g["total"]) < .005 for g in grouping["groups"]), grouping
+        assert all(v < 0 for v in grouping["liabilities"]), grouping
+        assert abs(sum(g["total"] for g in grouping["groups"]) - reconciliation["expected"]["assets"]) < .005, grouping
+        click('#asset-legend button[data-item="0"]')
+        filtered = js("return {categories:[...document.querySelectorAll('.account-group')].map(g=>g.dataset.category),liabilityCount:document.querySelectorAll('#liability-accounts tr[data-balance]').length};")
+        assert filtered["categories"] == ["cash"], filtered
+        assert filtered["liabilityCount"] == len(grouping["liabilities"]), filtered
+        click('#clear-filter')
+        assert js("return document.querySelectorAll('.account-group').length") == len(grouping["groups"])
+        print("Asset category subtotals reconcile; asset filtering preserves the separate liability list.")
         layout = js("return Object.fromEntries(['history','asset','liability','repayment'].map(name=>{const r=document.querySelector('.'+name+'-panel').getBoundingClientRect();return [name,{x:r.x,y:r.y,width:r.width,bottom:r.bottom}]}));")
         assert abs(layout["asset"]["y"] - layout["liability"]["y"]) < 1, layout
         assert layout["asset"]["y"] >= layout["history"]["bottom"], layout
@@ -111,6 +123,8 @@ def main():
         click('#theme-button')
         js("document.getElementById('repayment').scrollIntoView({block:'center',behavior:'instant'});return true;")
         screenshot("dashboard-safari-repayment.png")
+        js("document.getElementById('asset-accounts').scrollIntoView({block:'start',behavior:'instant'});return true;")
+        screenshot("dashboard-safari-accounts.png")
 
         # A real 390px iframe viewport avoids Safari's minimum desktop window width.
         with tempfile.NamedTemporaryFile(mode="w", suffix=".html", prefix=".safari-preview-",

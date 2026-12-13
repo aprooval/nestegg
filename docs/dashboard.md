@@ -27,13 +27,17 @@ reports, and preview screenshots belong in git-ignored `profiles/`.
 - Loan balance charts with solid recorded history continuing as dashed payoff
   projections in the same color, a present marker, amount/date axes, and tooltips.
   Estimated payoff dates and future interest are shown alongside each chart.
-- Account-source detail, local category adjustments, theme switch, print styles,
-  and a download of the normalized data.
+- Separate asset and liability account lists. Assets are grouped into cash,
+  tax-deferred, tax-free, after-tax, and unclassified, with subtotals. Mixed accounts
+  appear under their source categories without duplicating the full balance.
+- Local category adjustments, theme switch, print styles, and normalized data export.
 
 Account classifications can be changed in the report. Changes affect that browser's
 view and are saved in local storage; they do not update Monarch. The data download
 includes these overrides. Mixed retirement sources can be preserved as a statement
-split rather than assigning the entire account one tax treatment.
+split rather than assigning the entire account one tax treatment. Selecting an
+asset category filters the asset groups; liabilities remain visible. Group and
+section totals update with the selected category and classification changes.
 
 ## Refresh from Monarch
 
