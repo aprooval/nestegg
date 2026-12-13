@@ -65,6 +65,9 @@ def main(argv: list[str] | None = None) -> None:
     w.add_argument("--max", type=float, help="max shares (default: all held)")
     w.set_defaults(func=cmd_tax_sweep)
 
+    from nestegg.dashboard.report import register
+    register(groups)
+
     args = parser.parse_args(argv)
     args.func(args)
 

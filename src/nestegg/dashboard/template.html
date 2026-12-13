@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">
+  <title>NestEgg — Financial overview</title>
+  <style>/*__STYLES__*/</style>
+</head>
+<body>
+  <noscript>This interactive report needs JavaScript enabled. Its data and charts are contained in this file.</noscript>
+  <div class="shell">
+    <header class="masthead">
+      <a class="brand" href="#overview" aria-label="NestEgg overview"><span class="brand-mark" aria-hidden="true">n.</span><span>nestegg<span class="brand-dot">.</span></span></a>
+      <nav aria-label="Main navigation"><a class="nav-active" href="#overview">Overview</a><a href="#repayment">Repayment</a><a href="#accounts">Accounts</a></nav>
+      <div class="header-actions"><span class="private-badge"><span></span>Private report</span><button id="theme-button" class="icon-button" aria-label="Switch color theme">◐</button><button id="print-button" class="button quiet">Print report <span aria-hidden="true">↗</span></button></div>
+    </header>
+
+    <main id="overview">
+      <div class="page-heading"><div><p class="eyebrow">THE BIG PICTURE</p><h1>Your wealth, in view.</h1><p class="intro">A little clarity for the road ahead.</p></div><div class="snapshot-stamp"><span class="status-dot"></span><div><span class="small-label">Monarch snapshot</span><time id="snapshot-date"></time></div></div></div>
+
+      <section class="summary" aria-label="Current financial position">
+        <div class="net-worth-summary"><p class="metric-label">Net worth <span class="tiny-tag">USD</span></p><div class="hero-number" id="net-worth">—</div><p id="net-worth-context" class="summary-context"></p></div>
+        <div class="summary-secondary"><span class="metric-glyph asset-glyph" aria-hidden="true">↗</span><div><p class="metric-label">Total assets</p><div class="secondary-number" id="total-assets">—</div><p class="summary-context">Across all reported accounts</p></div></div>
+        <div class="summary-secondary"><span class="metric-glyph debt-glyph" aria-hidden="true">↘</span><div><p class="metric-label">Total liabilities</p><div class="secondary-number" id="total-liabilities">—</div><p class="summary-context" id="debt-context"></p></div></div>
+      </section>
+
+      <div class="coverage-strip" id="coverage-strip" hidden><span class="info-mark" aria-hidden="true">i</span><p id="coverage-summary"></p><button id="coverage-button" class="text-button">Review coverage <span aria-hidden="true">↗</span></button></div>
+
+      <div class="dashboard-grid">
+        <section class="panel history-panel" aria-labelledby="history-title">
+          <div class="panel-heading"><div><p class="eyebrow">OVER TIME</p><h2 id="history-title">The long view</h2></div><div class="segmented" id="range-controls" role="group" aria-label="History range"><button data-range="1Y" aria-pressed="true">1Y</button><button data-range="3Y" aria-pressed="false">3Y</button><button data-range="ALL" aria-pressed="false">All</button></div></div>
+          <div class="history-readout"><strong id="history-value"></strong><span id="history-change" class="change-badge"></span><span id="history-period" class="subtle"></span></div>
+          <div class="history-chart" id="history-chart"></div>
+          <div class="chart-footnote"><span><i class="legend-dot net-worth-dot"></i>Net worth</span><span id="history-dates"></span></div>
+        </section>
+
+        <section class="panel asset-panel" aria-labelledby="assets-title">
+          <div class="panel-heading"><div><p class="eyebrow">WHAT YOU OWN</p><h2 id="assets-title">Asset mix</h2></div><button id="classify-button" class="text-button small">Edit categories</button></div>
+          <div class="donut" id="asset-chart"></div><div class="chart-legend" id="asset-legend"></div>
+          <p class="panel-note" id="asset-note"></p>
+        </section>
+
+        <section class="panel liability-panel" aria-labelledby="liabilities-title">
+          <div class="panel-heading"><div><p class="eyebrow">WHAT YOU OWE</p><h2 id="liabilities-title">Liability mix</h2></div><select id="liability-view" aria-label="Liability breakdown"><option value="lender">By lender</option><option value="loan">By loan</option></select></div>
+          <div class="donut" id="liability-chart"></div><div class="chart-legend" id="liability-legend"></div>
+          <p class="panel-note">Balances include accrued interest where reported.</p>
+        </section>
+
+        <section class="panel repayment-panel" id="repayment" aria-labelledby="repayment-title">
+          <div class="panel-heading"><div><p class="eyebrow">THE ROAD AHEAD</p><h2 id="repayment-title">Loan balances, past to payoff</h2></div><div class="loan-line-legend" aria-label="Line styles"><span><i class="line-key recorded-key"></i>Recorded</span><span><i class="line-key projected-key"></i>Projected</span></div></div>
+          <div class="repayment-intro"><p>Solid history. Dashed projections. A clear path to zero.</p><span id="payment-summary"></span></div>
+          <div id="loan-charts" class="loan-chart-grid"></div>
+          <details class="assumptions"><summary>About these estimates <span aria-hidden="true">+</span></summary><div id="projection-notes"></div></details>
+        </section>
+      </div>
+
+      <section class="accounts-section" id="accounts" aria-labelledby="accounts-title"><div class="section-heading"><div><p class="eyebrow">THE DETAILS</p><h2 id="accounts-title">Every account has a place.</h2></div><div class="account-tools"><span id="account-filter-label"></span><button id="clear-filter" class="text-button" hidden>Show all accounts</button><button id="download-button" class="button quiet">Download data <span aria-hidden="true">↓</span></button></div></div><div class="table-wrap"><table><thead><tr><th scope="col">Account / summary</th><th scope="col">Institution / type</th><th scope="col">Category</th><th scope="col" class="numeric">Balance</th></tr></thead><tbody id="account-rows"></tbody></table></div><p class="table-note">Account-level classifications can be adjusted in Asset mix. Coverage summary rows show the combined balances of unavailable accounts so the table reconciles to Monarch's totals.</p></section>
+    </main>
+
+    <footer><span class="footer-brand">nestegg.</span><span>A considered view of your finances.</span><span id="footer-date"></span></footer>
+  </div>
+
+  <dialog id="coverage-dialog"><div class="dialog-heading"><div><p class="eyebrow">A NOTE ON THE DATA</p><h2>See the whole picture.</h2></div><button data-close-dialog="coverage-dialog" class="icon-button" aria-label="Close coverage details">×</button></div><div id="coverage-details"></div><div class="dialog-footer"><button data-close-dialog="coverage-dialog" class="button primary">Got it</button></div></dialog>
+  <dialog id="classification-dialog"><div class="dialog-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Asset classifications</h2></div><button data-close-dialog="classification-dialog" class="icon-button" aria-label="Close classifications">×</button></div><p class="dialog-intro">Cash is separate from investments. After-tax means taxable investment accounts; tax-free assumes qualified withdrawals. A 401(k) can contain multiple tax sources.</p><div id="classification-rows"></div><p class="dialog-fine">Changes are saved in this browser and affect this report only. Mixed pre-tax / Roth accounts need a split in the source data.</p><div class="dialog-footer"><button id="reset-classifications" class="button quiet">Reset categories</button><button id="save-classifications" class="button primary">Save classifications</button></div></dialog>
+  <div id="chart-tooltip" class="tooltip" role="status" hidden></div>
+  <script id="dashboard-data" type="application/json">__DASHBOARD_DATA__</script>
+  <script>/*__SCRIPT__*/</script>
+</body>
+</html>
