@@ -80,13 +80,24 @@ def main():
         assert all(all(v >= 0 for v in g["rows"]) and abs(sum(g["rows"]) - g["total"]) < .005 for g in grouping["groups"]), grouping
         assert all(v < 0 for v in grouping["liabilities"]), grouping
         assert abs(sum(g["total"] for g in grouping["groups"]) - reconciliation["expected"]["assets"]) < .005, grouping
+        assert js("return document.querySelectorAll('.account-group[open]').length") == 0
+        click('.account-group[data-category="cash"] summary')
+        assert js("return document.querySelector('.account-group[data-category=cash]').open")
+        click('.account-group[data-category="cash"] summary')
+        assert not js("return document.querySelector('.account-group[data-category=cash]').open")
         click('#asset-legend button[data-item="0"]')
         filtered = js("return {categories:[...document.querySelectorAll('.account-group')].map(g=>g.dataset.category),liabilityCount:document.querySelectorAll('#liability-accounts tr[data-balance]').length};")
         assert filtered["categories"] == ["cash"], filtered
         assert filtered["liabilityCount"] == len(grouping["liabilities"]), filtered
         click('#clear-filter')
         assert js("return document.querySelectorAll('.account-group').length") == len(grouping["groups"])
-        print("Asset category subtotals reconcile; asset filtering preserves the separate liability list.")
+        assert js("return document.querySelector('.account-group[data-category=cash]').open")
+        click('.account-group[data-category="cash"] summary')
+        js("window.dispatchEvent(new Event('beforeprint'));return true;")
+        assert js("return [...document.querySelectorAll('.account-group')].every(g=>g.open)")
+        js("window.dispatchEvent(new Event('afterprint'));return true;")
+        assert js("return document.querySelectorAll('.account-group[open]').length") == 0
+        print("Asset subtotals reconcile; category expansion, filtering, and print-state restoration passed.")
         layout = js("return Object.fromEntries(['history','asset','liability','repayment'].map(name=>{const r=document.querySelector('.'+name+'-panel').getBoundingClientRect();return [name,{x:r.x,y:r.y,width:r.width,bottom:r.bottom}]}));")
         assert abs(layout["asset"]["y"] - layout["liability"]["y"]) < 1, layout
         assert layout["asset"]["y"] >= layout["history"]["bottom"], layout

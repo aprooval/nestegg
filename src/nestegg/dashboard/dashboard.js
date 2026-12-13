@@ -181,6 +181,7 @@
   }
 
   function renderAccounts() {
+    const expanded = new Set([...document.querySelectorAll('.account-group[open]')].map(group => group.dataset.category));
     const assets = [], liabilities = [];
     data.accounts.forEach(account => {
       if (account.balance >= 0) pieces(account).forEach(piece => {
@@ -206,7 +207,7 @@
       if (!rows.length) return '';
       const total = rows.reduce((sum, row) => sum + row.balance, 0);
       const headingId = `account-group-${category}`;
-      return `<section class="account-group" data-category="${category}" aria-labelledby="${headingId}"><div class="account-group-heading"><h3 id="${headingId}"><span class="legend-dot" style="background:${colors[category]}"></span>${escapeHTML(label)}</h3><span class="group-total" data-group-total="${total}">${money(total,true)}</span></div>${accountTable(rows, headingId)}</section>`;
+      return `<details class="account-group" data-category="${category}" aria-labelledby="${headingId}"${expanded.has(category) || state.assetFilter === category ? ' open' : ''}><summary class="account-group-heading"><span class="account-group-label" id="${headingId}"><span class="legend-dot" style="background:${colors[category]}"></span>${escapeHTML(label)}</span><span class="group-total" data-group-total="${total}">${money(total,true)}</span></summary>${accountTable(rows, headingId)}</details>`;
     }).join('') || '<p class="empty-state">No asset accounts in this category.</p>';
     $('liability-account-table').innerHTML = liabilities.length ? accountTable(liabilities, 'liability-accounts-title') : '<p class="empty-state">No liabilities.</p>';
     $('asset-accounts-total').textContent = money(visibleAssets.reduce((sum, row) => sum + row.balance, 0), true);
@@ -251,6 +252,12 @@
   $('clear-filter').addEventListener('click', () => {state.assetFilter=null;renderAssets();renderAccounts();});
   $('range-controls').querySelectorAll('button').forEach(b=>b.addEventListener('click', () => {state.range=b.dataset.range;historyCursor=0;document.querySelectorAll('[data-range]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));hideTip();renderHistory();}));
   $('liability-view').addEventListener('change', e => {state.liabilityView=e.target.value;renderLiabilities();});
+  let printGroups = [];
+  window.addEventListener('beforeprint', () => {
+    printGroups = [...document.querySelectorAll('.account-group')].map(group => ({group, open:group.open}));
+    printGroups.forEach(({group}) => {group.open = true;});
+  });
+  window.addEventListener('afterprint', () => {printGroups.forEach(({group, open}) => {group.open = open;});});
   $('print-button').addEventListener('click', () => window.print());
   $('download-button').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify({...data, category_overrides:state.overrides},null,2)], {type:'application/json'});

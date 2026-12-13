@@ -28,7 +28,8 @@ reports, and preview screenshots belong in git-ignored `profiles/`.
   projections in the same color, a present marker, amount/date axes, and tooltips.
   Estimated payoff dates and future interest are shown alongside each chart.
 - Separate asset and liability account lists. Assets are grouped into cash,
-  tax-deferred, tax-free, after-tax, and unclassified, with subtotals. Mixed accounts
+  tax-deferred, tax-free, after-tax, and unclassified. Each group starts collapsed,
+  showing its category and subtotal; expand it to see accounts. Mixed accounts
   appear under their source categories without duplicating the full balance.
 - Local category adjustments, theme switch, print styles, and normalized data export.
 
@@ -38,6 +39,9 @@ includes these overrides. Mixed retirement sources can be preserved as a stateme
 split rather than assigning the entire account one tax treatment. Selecting an
 asset category filters the asset groups; liabilities remain visible. Group and
 section totals update with the selected category and classification changes.
+Selecting a chart category expands its account group. Expanded groups stay open
+when the account list updates. Printing expands the visible groups for the printout
+and then restores the on-screen state.
 
 ## Refresh from Monarch
 
