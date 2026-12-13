@@ -31,9 +31,16 @@
 
 .section-total{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .account-group{margin-bottom:18px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;break-inside:avoid}
-.account-group-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.account-group-heading h3{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:500}
-.group-total{font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.account-group-heading{display:flex;align-items:center;gap:20px;padding:16px 20px;list-style:none;cursor:pointer}
+.account-group-heading::-webkit-details-marker{display:none}
+.account-group-heading:hover{background:var(--soft)}
+.account-group-heading::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);flex-shrink:0;margin-top:-4px}
+.account-group[open]>.account-group-heading{border-bottom:1px solid var(--line)}
+.account-group[open]>.account-group-heading::after{transform:rotate(225deg);margin-top:4px}
+.account-group-label{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:500}
+.group-total{margin-left:auto;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .account-group .table-wrap{border:0;border-radius:0}
 #accounts table{min-width:480px}#accounts td:first-child{max-width:none}
 @media(max-width:440px){.section-total{font-size:15px}.account-group-heading{padding:14px 16px}}
+
+@media print{.account-group-heading::after{display:none}}
