@@ -15,8 +15,8 @@ def snapshot(accounts=None, assets=1000, liabilities=-200):
         "total_asset_balance": assets, "total_liabilities_balance": liabilities,
         "total_balance": assets + liabilities,
         "finicity_excluded": {"hidden_account_count": 2, "institutions": ["Example bank"]}},
-        "history": {"snapshots": [{"date": "2025-12-01", "net_worth": 600},
-                                  {"date": "2026-12-13", "net_worth": 799}]}}
+        "history": {"snapshots": [{"date": "2025-12-01", "net_worth": 600, "assets_balance": 800, "liabilities_balance": -200},
+                                  {"date": "2026-12-13", "net_worth": 799, "assets_balance": 999, "liabilities_balance": -200}]}}
 
 
 def test_totals_preserve_reported_coverage_and_gaps_are_explicit():
@@ -47,15 +47,13 @@ def test_split_retirement_sources_reconcile_without_guessing_company_match():
     assert sum(p["amount"] for p in account["allocations"]) == account["balance"]
     assert account["allocations"][-1]["category"] == "unclassified"
     raw["accounts"]["accounts"][0]["balance"] = 1200
-    data = build_dashboard(raw)
-    assert data["accounts"][0]["category"] == "unclassified"
-    assert data["accounts"][0]["allocations"] == []
-    assert any("does not match" in n for n in data["notices"])
+    with pytest.raises(ValueError, match="does not match"):
+        build_dashboard(raw)
 
 
 def test_closed_accounts_only_remain_in_history():
     raw = snapshot([{"id": "old", "name": "Closed loan", "balance": -100, "deactivated_at": "2026-12-13"}], assets=0, liabilities=0)
-    raw["history"]["snapshots"] = [{"date": "2026-12-12", "net_worth": -100}]
+    raw["history"]["snapshots"] = [{"date": "2026-12-12", "net_worth": -100, "assets_balance": 0, "liabilities_balance": -100}]
     data = build_dashboard(raw)
     assert data["accounts"] == []
     assert data["history"][0]["net_worth"] == -100
@@ -97,9 +95,8 @@ def test_monarch_student_details_are_reconciled_and_quote_is_labeled():
     assert loan["projection"]["status"] == "projected"
     assert "planning assumption" in loan["payment_source"]
     raw["accounts"]["accounts"][0]["balance"] = -1200
-    loan = build_dashboard(raw)["loans"][0]
-    assert loan["projection"]["status"] == "missing"
-    assert "reconcile" in loan["projection"]["reason"]
+    with pytest.raises(ValueError, match="reconcile"):
+        build_dashboard(raw)
 
 
 def test_output_is_self_contained_and_script_data_is_escaped(tmp_path):
@@ -177,6 +174,8 @@ def test_cash_classification_rule_uses_source_balance_without_affecting_other_ci
     text = output.read_text()
     assert '"classification_note": "User classification"' in text
     raw["accounts"]["accounts"][0]["balance"] = 125
+    raw["accounts"]["total_asset_balance"] = 325
+    raw["accounts"]["total_balance"] = 275
     assert build_dashboard(raw, config)["accounts"][0]["balance"] == 125
 
 
@@ -194,3 +193,61 @@ def test_bank_savings_is_cash_and_cards_are_liabilities_without_loan_projections
     assert sum(d["kind"] == "credit_card" for d in data["liabilities"]) == 2
     assert [loan["id"] for loan in data["loans"]] == ["loan"]
     assert data["coverage"]["liability_gap"] == 0
+
+
+@pytest.mark.parametrize("field", ["accounts", "total_asset_balance", "total_liabilities_balance", "total_balance"])
+def test_missing_required_source_fields_fail_instead_of_reconstructing_totals(field):
+    raw = snapshot()
+    del raw["accounts"][field]
+    with pytest.raises(KeyError, match=field):
+        build_dashboard(raw)
+
+
+@pytest.mark.parametrize("value", [None, "not a balance", float("nan"), float("inf")])
+def test_invalid_account_balance_is_not_silently_omitted(value):
+    raw = snapshot()
+    raw["accounts"]["accounts"][0]["balance"] = value
+    with pytest.raises((TypeError, ValueError)):
+        build_dashboard(raw)
+
+
+@pytest.mark.parametrize("field", ["date", "net_worth", "assets_balance", "liabilities_balance"])
+def test_incomplete_historical_observation_fails(field):
+    raw = snapshot()
+    del raw["history"]["snapshots"][0][field]
+    with pytest.raises(KeyError, match=field):
+        build_dashboard(raw)
+
+
+@pytest.mark.parametrize("schema", ["nestegg.account.v1", "nestegg.student_loans.v1"])
+def test_malformed_structured_notes_stop_report_generation(schema):
+    raw = snapshot()
+    raw["accounts"]["accounts"][1]["notes"] = '{"schema": "' + schema + '", bad JSON}'
+    with pytest.raises(json.JSONDecodeError):
+        build_dashboard(raw)
+
+
+def test_invalid_recorded_loan_balance_is_not_dropped():
+    raw = snapshot()
+    raw["account_history"] = {"debt": {"snapshots": [{"date": "2025-01-01", "balance": "invalid"}]}}
+    with pytest.raises(ValueError):
+        build_dashboard(raw)
+
+
+@pytest.mark.parametrize("field,value", [("total_asset_balance", 400), ("total_balance", 999)])
+def test_inconsistent_source_totals_stop_report_generation(field, value):
+    raw = snapshot()
+    raw["accounts"][field] = value
+    with pytest.raises(ValueError):
+        build_dashboard(raw)
+
+
+@pytest.mark.parametrize("payment", [0, -1, float("nan"), float("inf")])
+def test_invalid_payment_is_an_error_even_when_apr_is_missing(payment):
+    with pytest.raises(ValueError, match="Payment"):
+        project([{"principal": 1000, "interest": 0, "apr": None}], payment, date(2026, 1, 1))
+
+
+def test_invalid_payment_frequency_is_an_error():
+    with pytest.raises(ValueError, match="Unsupported payment frequency"):
+        project([{"principal": 1000, "interest": 0, "apr": .05}], 100, date(2026, 1, 1), frequency="typo")

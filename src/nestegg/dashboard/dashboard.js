@@ -2,14 +2,14 @@
   'use strict';
   const data = JSON.parse(document.getElementById('dashboard-data').textContent);
   const $ = id => document.getElementById(id);
-  const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = (v, cents = false) => new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', maximumFractionDigits:cents ? 2 : 0, minimumFractionDigits:cents ? 2 : 0}).format(v);
   const signed = v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}`;
   const share = (value, total) => {const percent=total?value/total*100:0;return percent>0&&percent<.1?'<0.1%':`${percent.toFixed(1)}%`;};
   const parseDate = s => new Date(`${s}T12:00:00Z`);
   const dateText = (s, options = {month:'short', year:'numeric'}) => parseDate(s).toLocaleDateString('en-US', {...options, timeZone:'UTC'});
   const colors = {cash:'var(--cash)', tax_deferred:'var(--deferred)', tax_free:'var(--free)', after_tax:'var(--after)', unclassified:'var(--unknown)'};
-  const storage = {get(k, fallback) {try {return JSON.parse(localStorage.getItem(k)) ?? fallback;} catch {return fallback;}}, set(k, v) {try {localStorage.setItem(k, JSON.stringify(v));} catch {}}};
+  const storage = {get(k, fallback) {return JSON.parse(localStorage.getItem(k)) ?? fallback;}, set(k, v) {localStorage.setItem(k, JSON.stringify(v));}};
   const state = {range:'1Y', assetFilter:null, overrides:storage.get('nestegg:asset-categories:v1', {}), liabilityView:'lender'};
   const tooltip = $('chart-tooltip');
   let historyCursor = 0;
@@ -30,8 +30,8 @@
   }
   function pieces(account) {
     const override = state.overrides[account.id];
-    if (override && data.categories[override]) return [{category:override, amount:account.balance, label:account.name}];
-    if (account.allocations?.length) return account.allocations;
+    if (override) return [{category:override, amount:account.balance, label:account.name}];
+    if (account.allocations.length) return account.allocations;
     return [{category:account.category, amount:account.balance, label:account.name}];
   }
   function assetItems() {
@@ -48,7 +48,7 @@
     const items = [];
     const palette = ['var(--debt)', 'var(--auto)', 'var(--cash)', 'var(--after)', 'var(--free)', 'var(--deferred)'];
     let cardIndex = 0;
-    (data.liabilities || data.loans).forEach((loan, index) => {
+    data.liabilities.forEach((loan, index) => {
       const color = loan.kind === 'credit_card' ? ['var(--after)','var(--free)'][cardIndex++ % 2] : /auto/i.test(loan.type) ? 'var(--auto)' : /student/i.test(loan.type) ? 'var(--debt)' : palette[index % palette.length];
       if (state.liabilityView === 'loan' && loan.groups.length > 1) {
         loan.groups.forEach((g, i) => items.push({id:`${loan.id}:${i}`, label:`Nelnet · ${g.name}`, value:g.principal + g.interest,
@@ -113,7 +113,6 @@
   function renderHistory() {
     const rows = selectedHistory();
     const first = rows[0], last = rows[rows.length - 1];
-    if (!first) {$('history-chart').innerHTML = '<p class="empty-state">History is not available in this snapshot.</p>'; return;}
     const delta = last.net_worth - first.net_worth;
     $('history-value').textContent = money(last.net_worth);
     $('history-change').textContent = signed(delta);
@@ -204,7 +203,7 @@
 
   function renderCoverage() {
     const c = data.coverage;
-    const unconfirmed = data.accounts.flatMap(a => (a.allocations || []).filter(p=>p.category === 'unclassified').map(p => `${a.institution}: ${p.label}, ${money(p.amount,true)}. ${p.note || ''}`));
+    const unconfirmed = data.accounts.filter(a=>a.balance>0).flatMap(a => pieces(a).filter(p=>p.category === 'unclassified').map(p => `${a.institution}: ${p.label}, ${money(p.amount,true)}. ${p.note || ''}`));
     $('coverage-strip').hidden = !c.hidden_count && !data.notices.length && !unconfirmed.length;
     $('coverage-summary').textContent = c.hidden_count ? `${c.hidden_count} account details unavailable · reported totals retained · tax sources partly unclassified` : 'Some tax sources need classification. Your reported totals are retained.';
     const link = /^https:\/\/app\.monarchmoney\.com\//.test(c.settings_url) ? `<a href="${escapeHTML(c.settings_url)}" target="_blank" rel="noopener noreferrer">Open Monarch connection settings ↗</a>` : '';
@@ -251,7 +250,7 @@
   $('net-worth-context').textContent='Reported assets, less liabilities';
   $('total-assets').textContent=money(data.totals.assets);
   $('total-liabilities').textContent=money(data.totals.liabilities);
-  const cardCount = (data.liabilities || []).filter(l=>l.kind==='credit_card').length;
+  const cardCount = data.liabilities.filter(l=>l.kind==='credit_card').length;
   $('debt-context').textContent=`${data.loans.length} loans${cardCount ? ` · ${cardCount} credit cards` : ''}${data.coverage.liability_gap>.005?' + other balances':''}`;
   renderHistory();renderAssets();renderLiabilities();renderLoans();renderAccounts();renderCoverage();
   let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{hideTip();renderHistory();renderLoanCharts();},100);});
