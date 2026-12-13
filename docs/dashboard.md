@@ -69,6 +69,22 @@ Save the responses in this structure:
 }
 ```
 
+Required account fields, reported totals, historical observations, and structured
+notes are read directly. Missing keys, malformed numbers or JSON, non-finite
+values, and inconsistent totals raise errors rather than producing a partial
+report or substituted balances. Optional loan terms and unavailable provider
+details remain explicitly missing; these are supported source states. Browser
+preferences use local storage directly, so storage errors are not silently ignored.
+
+Each included account requires `id`, `name`, `type`, and `balance`. The accounts
+response requires `accounts`, `total_asset_balance`, `total_liabilities_balance`,
+and `total_balance`. Each net-worth observation requires `date`, `net_worth`,
+`assets_balance`, and `liabilities_balance`; each per-account observation requires
+`date` and `balance`. An empty history series is valid: its chart starts at the
+current snapshot. Notes, subtype, institution, classification overrides, and
+per-account history are optional. Closed or excluded accounts are deliberately
+omitted from current balances while their history remains available.
+
 Plain results and MCP wrappers (`structuredContent`, JSON `result`, or text
 `content`) are supported. Retain `finicity_excluded` metadata. The report preserves
 Monarch's reported totals even when individual account details are withheld by the
@@ -113,8 +129,8 @@ precede it. Generic account metadata uses `nestegg.account.v1`:
 }
 ```
 
-The amounts must reconcile to the native account balance. If the split becomes
-stale, the account is left unclassified until updated. Tax-free treatment assumes
+The amounts must reconcile to the native account balance. A stale or malformed
+split stops report generation until the source is corrected. Tax-free treatment assumes
 qualified withdrawals. Vesting alone does not establish a contribution's tax source.
 
 A loan can instead include:

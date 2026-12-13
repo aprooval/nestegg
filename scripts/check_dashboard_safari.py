@@ -31,9 +31,9 @@ def main():
                 result = json.load(response)
         except urllib.error.HTTPError as exc:
             result = json.loads(exc.read())
-        value = result.get("value")
+        value = result["value"]
         if isinstance(value, dict) and "error" in value:
-            raise RuntimeError(f"{value['error']}: {value.get('message', '')}")
+            raise RuntimeError(f"{value['error']}: {value['message']}")
         return value
 
     session = command("POST", "/session", {"capabilities": {"alwaysMatch": {"browserName": "safari"}}})
@@ -133,7 +133,7 @@ def main():
     finally:
         command("DELETE", prefix)
         if wrapper:
-            wrapper.unlink(missing_ok=True)
+            wrapper.unlink()
 
 
 if __name__ == "__main__":
