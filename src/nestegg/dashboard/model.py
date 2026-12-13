@@ -223,6 +223,9 @@ def build_dashboard(snapshot, config=None):
             extra = json.loads(raw["notes"][raw["notes"].index("{"):])
             if extra["schema"] != "nestegg.account.v1":
                 raise ValueError("Unsupported account metadata")
+        # TODO: Replace manually entered tax splits in Monarch account notes with
+        # connected Roth/pre-tax source balances when Monarch exposes them.
+        # These fixed statement amounts do not refresh with the account balance.
         allocations = [dict(a, amount=number(a["amount"])) for a in extra.get("asset_allocations", [])]
         if allocations:
             for allocation in allocations:
@@ -230,7 +233,7 @@ def build_dashboard(snapshot, config=None):
                     raise ValueError(f"Invalid tax source for {raw['name']}")
             if abs(sum(a["amount"] for a in allocations) - balance) > .005:
                 raise ValueError(f"The recorded tax split for {raw['name']} does not match its current balance")
-            category, assumption = "mixed", "Statement split; tax treatment partly unconfirmed." if any(a["category"] == "unclassified" for a in allocations) else "Statement tax split."
+            category, assumption = "mixed", "Manual split from Monarch account notes"
         setting = account_settings(raw, config)
         category = setting.get("category", category)
         if category not in CATEGORIES and not (category == "mixed" and allocations):

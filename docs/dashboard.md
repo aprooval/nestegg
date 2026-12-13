@@ -128,6 +128,17 @@ and projected observations.
 Monarch's account notes can end with structured JSON. A human explanation can
 precede it. Generic account metadata uses `nestegg.account.v1`:
 
+**Manual data:** Monarch supplies the account's total balance, but does not supply
+the Empower plan's Roth, traditional, and company-match breakdown. That split uses
+user-reported statement amounts saved in Monarch account notes, not constants in
+the application. These amounts do not refresh automatically. The report labels
+them as a manual split, and generation fails if their sum stops matching the
+connected balance. Refresh the statement amounts in Monarch notes in that case.
+
+**TODO:** Replace manually maintained tax-source splits with connected source
+balances when Monarch exposes that information. Do not infer the tax treatment of
+company match or assume a mixed 401(k) is entirely traditional or Roth.
+
 ```json
 {
   "schema": "nestegg.account.v1",

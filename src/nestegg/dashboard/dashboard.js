@@ -188,7 +188,9 @@
         assets.push({name:account.allocations.length && !state.overrides[account.id] ? piece.label : account.name,
           detail:account.allocations.length && !state.overrides[account.id] ? account.name : '',
           institution:account.institution, type:account.type, category:piece.category, balance:piece.amount,
-          note:piece.note || (state.overrides[account.id] ? 'Report classification override' : account.allocations.length ? 'Statement source allocation' : account.classification_note)});
+          note:account.allocations.length && !state.overrides[account.id]
+            ? [account.classification_note, piece.note].filter(Boolean).join(' · ')
+            : state.overrides[account.id] ? 'Report classification override' : account.classification_note});
       });
       else liabilities.push({name:account.name, institution:account.institution, type:account.type,
         balance:account.balance, note:''});
