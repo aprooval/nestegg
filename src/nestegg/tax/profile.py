@@ -114,8 +114,4 @@ def load_profile(path: str | Path) -> Profile:
     kwargs["default_sale_date"] = sale.get("date")
     kwargs["default_lot_method"] = sale.get("lot_method", "hifo")
 
-    known = set(Profile.__dataclass_fields__)
-    unknown = set(kwargs) - known
-    if unknown:
-        raise ValueError(f"Unknown profile keys: {sorted(unknown)}")
     return Profile(**kwargs)
