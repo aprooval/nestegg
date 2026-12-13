@@ -175,29 +175,43 @@
   }
   /*__LOAN_CHARTS__*/
 
+  function accountTable(rows, headingId) {
+    const body = rows.map(r => `<tr${r.summary ? ` class="coverage-summary-row" data-summary-kind="${r.summary}"` : ''} data-balance="${r.balance}"><td><span class="account-name">${escapeHTML(r.name)}</span>${r.detail ? `<small>${escapeHTML(r.detail)}</small>` : ''}${r.note ? `<small>${escapeHTML(r.note)}</small>` : ''}</td><td>${escapeHTML(r.institution)}<small>${escapeHTML(r.type)}</small></td><td class="numeric">${money(r.balance,true)}</td></tr>`).join('');
+    return `<div class="table-wrap"><table aria-labelledby="${headingId}"><colgroup><col style="width:50%"><col style="width:30%"><col style="width:20%"></colgroup><thead><tr><th scope="col">Account</th><th scope="col">Institution / type</th><th scope="col" class="numeric">Balance</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
   function renderAccounts() {
-    const rows = [];
+    const assets = [], liabilities = [];
     data.accounts.forEach(account => {
-      if (account.balance > 0) pieces(account).forEach(piece => {
-        if (state.assetFilter && state.assetFilter !== piece.category) return;
-        rows.push({name:account.allocations.length && !state.overrides[account.id] ? piece.label : account.name,
+      if (account.balance >= 0) pieces(account).forEach(piece => {
+        assets.push({name:account.allocations.length && !state.overrides[account.id] ? piece.label : account.name,
           detail:account.allocations.length && !state.overrides[account.id] ? account.name : '',
           institution:account.institution, type:account.type, category:piece.category, balance:piece.amount,
           note:piece.note || (state.overrides[account.id] ? 'Report classification override' : account.allocations.length ? 'Statement source allocation' : account.classification_note)});
       });
-      else if (!state.assetFilter) rows.push({name:account.name, institution:account.institution, type:account.type,
-        category:'liability', balance:account.balance, note:''});
+      else liabilities.push({name:account.name, institution:account.institution, type:account.type,
+        balance:account.balance, note:''});
     });
-    if (data.coverage.asset_gap>.005 && (!state.assetFilter || state.assetFilter==='unclassified')) rows.push({
-      name:'Unavailable account balances', detail:'Reported asset total less the visible account balances; this is a combined summary, not an individual account.',
+    if (data.coverage.asset_gap>.005) assets.push({
+      name:'Unavailable account balances', detail:'Reported asset total less visible account balances; combined summary.',
       institution:data.coverage.institutions.join(', ') || 'Unavailable institutions', type:'Coverage summary',
       category:'unclassified', balance:data.coverage.asset_gap, note:'Account breakdown unavailable through the connector',summary:'unavailable-assets'});
-    if (data.coverage.liability_gap>.005 && !state.assetFilter) rows.push({
-      name:'Unavailable liability balances', detail:'Reported liability total less the visible account balances; combined summary.',
+    if (data.coverage.liability_gap>.005) liabilities.push({
+      name:'Unavailable liability balances', detail:'Reported liability total less visible account balances; combined summary.',
       institution:data.coverage.institutions.join(', ') || 'Unavailable institutions', type:'Coverage summary',
-      category:'liability', balance:-data.coverage.liability_gap,note:'Account breakdown unavailable through the connector',summary:'unavailable-liabilities'});
-    $('account-rows').innerHTML = rows.map(r => `<tr${r.summary ? ` class="coverage-summary-row" data-summary-kind="${r.summary}"` : ''} data-balance="${r.balance}"><td><span class="account-name">${escapeHTML(r.name)}</span>${r.detail ? `<small>${escapeHTML(r.detail)}</small>` : ''}</td><td>${escapeHTML(r.institution)}<small>${escapeHTML(r.type)}</small></td><td><span class="category-badge"><span class="legend-dot" style="background:${colors[r.category] || 'var(--debt)'}"></span>${escapeHTML(data.categories[r.category] || 'Liability')}</span>${r.note ? `<small>${escapeHTML(r.note)}</small>` : ''}</td><td class="numeric">${money(r.balance,true)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty-state">No visible account details are available in this category.</td></tr>';
-    $('account-filter-label').textContent = state.assetFilter ? data.categories[state.assetFilter] : `${data.accounts.length} visible accounts`;
+      balance:-data.coverage.liability_gap,note:'Account breakdown unavailable through the connector',summary:'unavailable-liabilities'});
+    const visibleAssets = assets.filter(row => !state.assetFilter || row.category === state.assetFilter);
+    $('asset-account-groups').innerHTML = Object.entries(data.categories).map(([category, label]) => {
+      const rows = visibleAssets.filter(row => row.category === category);
+      if (!rows.length) return '';
+      const total = rows.reduce((sum, row) => sum + row.balance, 0);
+      const headingId = `account-group-${category}`;
+      return `<section class="account-group" data-category="${category}" aria-labelledby="${headingId}"><div class="account-group-heading"><h3 id="${headingId}"><span class="legend-dot" style="background:${colors[category]}"></span>${escapeHTML(label)}</h3><span class="group-total" data-group-total="${total}">${money(total,true)}</span></div>${accountTable(rows, headingId)}</section>`;
+    }).join('') || '<p class="empty-state">No asset accounts in this category.</p>';
+    $('liability-account-table').innerHTML = liabilities.length ? accountTable(liabilities, 'liability-accounts-title') : '<p class="empty-state">No liabilities.</p>';
+    $('asset-accounts-total').textContent = money(visibleAssets.reduce((sum, row) => sum + row.balance, 0), true);
+    $('liability-accounts-total').textContent = money(-liabilities.reduce((sum, row) => sum + row.balance, 0), true);
+    $('account-filter-label').textContent = state.assetFilter ? data.categories[state.assetFilter] : `${data.accounts.filter(a=>a.balance>=0).length} accounts`;
     $('clear-filter').hidden = !state.assetFilter;
   }
 
@@ -227,9 +241,9 @@
       else state.overrides[select.dataset.account] = select.value;
     });
     storage.set('nestegg:asset-categories:v1', state.overrides);
-    $('classification-dialog').close(); renderAssets(); renderAccounts();
+    $('classification-dialog').close(); renderAssets(); renderAccounts(); renderCoverage();
   });
-  $('reset-classifications').addEventListener('click', () => {state.overrides={};storage.set('nestegg:asset-categories:v1',{});$('classification-dialog').close();renderAssets();renderAccounts();});
+  $('reset-classifications').addEventListener('click', () => {state.overrides={};storage.set('nestegg:asset-categories:v1',{});$('classification-dialog').close();renderAssets();renderAccounts();renderCoverage();});
   $('classify-button').addEventListener('click', openClassifications);
   $('coverage-button').addEventListener('click', () => $('coverage-dialog').showModal());
   document.querySelectorAll('[data-close-dialog]').forEach(b=>b.addEventListener('click', () => $(b.dataset.closeDialog).close()));
