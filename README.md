@@ -30,6 +30,11 @@ cp profiles/example_2026.toml profiles/me_2026.toml   # git-ignored; put your re
 For an explanation of the tax rules and the sources behind them, see
 [docs/tax/amt-and-rsus.md](docs/tax/amt-and-rsus.md).
 
+Sale prices use the explicit CLI argument when supplied, including `$0`; otherwise
+they use `[sale].price` from the profile. The CLI requires one of those inputs.
+The explorer leaves the price input empty when the profile omits it and waits for
+you to enter a value before calculating.
+
 ## Financial dashboard
 
 ```sh
