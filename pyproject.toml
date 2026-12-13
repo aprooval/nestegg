@@ -21,6 +21,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "nestegg.tax" = ["data/*.toml"]
+"nestegg.dashboard" = ["*.html", "*.css", "*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

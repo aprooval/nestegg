@@ -2,9 +2,10 @@
 
 *Net-worth Estimates, Simulations, Taxes, Equity, Growth & Gains*
 
-Personal finance models in plain Python. This first module estimates **federal and California
-income tax, including AMT**, for a W-2 employee with RSUs, and shows how the total changes
-with the number of shares you sell.
+Personal finance models in plain Python, with a private **interactive HTML dashboard**
+for net worth, asset tax categories, liabilities, and loan repayment timelines.
+The tax module estimates **federal and California income tax, including AMT**, for
+a W-2 employee with RSUs.
 
 ## Setup
 ```sh
@@ -29,6 +30,23 @@ cp profiles/example_2026.toml profiles/me_2026.toml   # git-ignored; put your re
 For an explanation of the tax rules and the sources behind them, see
 [docs/tax/amt-and-rsus.md](docs/tax/amt-and-rsus.md).
 
+## Financial dashboard
+
+```sh
+# Generate one standalone HTML file; open it directly in Safari or another browser.
+.venv/bin/nestegg dashboard --snapshot profiles/dashboard_snapshot.json --output profiles/dashboard.html
+```
+
+The report includes interactive net-worth history, asset and liability doughnut
+charts, and loan balance charts joining solid recorded history to dashed payoff projections. It supports
+light/dark themes, editable asset classifications, mobile layouts, printing, and
+data export. It needs no web server, CDN, browser package, or internet connection
+to view. All personal snapshots and generated reports remain git-ignored.
+
+Monarch is the maintained source; the local snapshot is refreshed through its MCP
+connection. Missing provider data and uncertain tax classifications remain explicit.
+See [dashboard data and refresh instructions](docs/dashboard.md).
+
 ## Architecture
 ```
 src/nestegg/
@@ -44,6 +62,7 @@ src/nestegg/
     engine.py      estimate(profile, sale) and sweep(...); the API the CLI and app use
     report.py      text rendering
   cli.py           `nestegg <group> <command>`: each feature area adds a subcommand group
+  dashboard/       Monarch normalization, repayment projections, standalone HTML renderer
 apps/              UIs (Streamlit) on top of the library; no tax logic lives here
 profiles/          your data (only the example is tracked by git)
 docs/              research notes, one folder per domain
