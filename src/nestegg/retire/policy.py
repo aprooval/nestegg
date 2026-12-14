@@ -51,7 +51,7 @@ def required_distribution(prior_year_traditional, age):
 def medicare_surcharge(magi_two_years_ago, inflation_index):
     data = policy()["irmaa"]
     # Project thresholds and surcharges with general CPI, not a forecast of CMS rates.
-    # The highest $500k threshold is held nominal through 2027, indexed afterward.
+    # All thresholds use a CPI proxy here; actual statutory top-tier timing differs.
     tier = np.zeros_like(magi_two_years_ago, dtype=int)
     for threshold in data["thresholds"]:
         tier += magi_two_years_ago > threshold * inflation_index

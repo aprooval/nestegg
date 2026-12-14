@@ -33,6 +33,7 @@ class Scenario:
     hsa_eligible: bool = True
     essential_fraction: float = .70
     healthcare: float = 7_000  # Included in spending, not added to it.
+    healthcare_real_growth: float = .01
     hsa_qualified_fraction: float = .5
     social_security: float = 0
     social_security_age: int = 70
@@ -55,6 +56,9 @@ class Scenario:
     def __post_init__(self):
         if self.schema != "nestegg.retirement.scenario.v1":
             raise ValueError("Unsupported retirement scenario schema")
+        for key in ("current_age", "retirement_age", "horizon", "social_security_age", "block_years"):
+            if type(getattr(self, key)) is not int:
+                raise ValueError(f"{key} must be an integer")
         if not 18 <= self.current_age < self.retirement_age <= 80 or self.retirement_age < 60:
             raise ValueError("Use current age 18+ and retirement age 60–80, after current age")
         if not self.retirement_age < self.horizon <= 120:
@@ -80,6 +84,8 @@ class Scenario:
             raise ValueError("Ordinary healthcare must fit inside the essential budget")
         if not 62 <= self.social_security_age <= 70:
             raise ValueError("Social Security claiming age must be 62–70")
+        if not isfinite(self.healthcare_real_growth) or not 0 <= self.healthcare_real_growth <= .10:
+            raise ValueError("Real healthcare growth must be between 0 and 10%")
         if not self.hsa_eligible and self.employer_hsa:
             raise ValueError("Employer HSA contributions require HSA eligibility")
         for expense in self.expenses:
