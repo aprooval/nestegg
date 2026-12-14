@@ -2,8 +2,9 @@ from copy import deepcopy
 from dataclasses import replace
 import json
 
-import numpy as np
 import pytest
+
+np = pytest.importorskip("numpy")
 
 from nestegg.retire.history import diagnostics, load_history, sample_history
 from nestegg.retire.inputs import import_portfolio, stale_splits

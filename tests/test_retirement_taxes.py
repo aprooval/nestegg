@@ -1,7 +1,8 @@
 from dataclasses import replace
 
-import numpy as np
 import pytest
+
+np = pytest.importorskip("numpy")
 
 from nestegg.retire.inputs import Portfolio
 from nestegg.retire.ledger import HSA, TAXABLE, Ledger

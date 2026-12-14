@@ -141,3 +141,63 @@ inferred from salary history. Horizons of 90, 95 and 100 compare fixed longevity
 there is no sampled mortality model. Success means funding every modeled year
 through the stated horizon. Wilson intervals describe finite-path sampling error
 only; historical representativeness and tax/input uncertainty remain separate.
+
+## App, CLI and exports
+
+Install `.[app,retire]`, then run `nestegg retire app` and open
+`http://127.0.0.1:8502` in Safari. The launcher works from an installed wheel as well
+as this checkout. In this repository the app finds the ignored
+`profiles/dashboard_snapshot.json` and `dashboard_config.json`; alternatively upload
+the snapshot and classification JSON. An uploaded snapshot does not silently inherit
+the local configuration. The saved scenario is a separate JSON file containing
+settings only. A stale source split requires an explicit unresolved-account selection.
+
+Required salary is deliberately blank at first. Enter gross match-eligible salary,
+review contribution/spending/tax assumptions, then run. The result shown is always
+the last completed run; a source change is flagged until rerun. No results are
+silently recomputed into a different financial scenario. The initial mode evaluates
+success for a selected age/spend; earliest-age and sustainable-spending solver modes
+will reuse this engine later. Only implemented state/status choices are selectable.
+
+`nestegg retire report --snapshot PATH --profile PATH --output PATH` reproduces a
+saved plan. `--config` selects classification settings; otherwise the snapshot's
+sibling `dashboard_config.json` is used when present. `--seed` and `--paths`
+explicitly override the saved settings. `--selected-only` skips comparison cases.
+The app can download the same scenario JSON, result JSON, and standalone HTML.
+The HTML includes scenario switching among precomputed cases, accessible chart
+inspection, themes, mobile layout, source assumptions, and print/PDF support; it
+does not run new Python simulations offline. Stress cases are labeled separately.
+
+Reports record the model version, NumPy version, seed, source snapshot date,
+calibration checksum, and request digest. For exact reproduction retain the same
+snapshot, scenario, classification config, package version, and dependency versions.
+The digest identifies a request; it is not a cryptographic signature or a guarantee
+that an edited report is authentic. No full path matrices are embedded in exports.
+
+## Privacy and verification
+
+The local launcher binds only to loopback, retains Streamlit's CORS/XSRF checks,
+caps uploads at 10 MB, disables usage telemetry, and never launches a browser itself.
+The repository's Streamlit configuration applies the same defaults for direct
+`streamlit run` commands. There are no connector secrets, outbound model requests,
+shared financial-result caches, or writes to Monarch. App results live in session
+memory; downloads go through the browser. Personal snapshots and reports stay in
+ignored `profiles/`. Exports contain sensitive balances and should be treated as
+personal documents. Account names and expense descriptions render as text; embedded
+JSON escapes HTML delimiters. The report permits only its hash-authorized script,
+blocks network connections, and loads no CDN resources or analytics.
+
+This is a local application, not a hosted service. A hosted product needs user
+authentication, authorization, per-tenant storage/encryption, retention controls,
+and operational monitoring before deployment. Those systems are not simulated by
+adding unused abstractions to this local release.
+
+Run `.venv/bin/pytest` after installing `.[dev,app,retire]`. Retirement tests skip
+when NumPy is not installed; the app-specific test also skips without Streamlit.
+Tests cover source reconciliation, deterministic cashflows, tax adapter agreement,
+portfolio/tax conservation, basis, limits, guardrails, healthcare non-duplication,
+reproducibility, comparisons, CLI export, unsafe text, and Streamlit form execution.
+The optional `scripts/check_retirement_safari.py --report PATH --app URL` checks the
+export and local app with Apple's built-in SafariDriver, including a real 390px
+iframe viewport. It downloads no browser or driver. Packaging checks verify that
+calibration, policy and HTML/CSS/JS are present in the wheel.
