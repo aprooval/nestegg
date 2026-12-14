@@ -1,8 +1,8 @@
 """Contribution and longevity rules, separate from market mechanics."""
 
+import tomllib
 from functools import cache
 from pathlib import Path
-import tomllib
 
 import numpy as np
 
@@ -15,7 +15,11 @@ def policy():
 
 def stock_weight(age, retirement_age):
     """Simplified Vanguard-inspired 90% → 50% → 30% glide path."""
-    return float(np.interp(age, [retirement_age - 25, retirement_age, retirement_age + 7], [.90, .50, .30]))
+    return float(
+        np.interp(
+            age, [retirement_age - 25, retirement_age, retirement_age + 7], [0.90, 0.50, 0.30]
+        )
+    )
 
 
 def contributions(scenario, age, year, inflation_index, prior_salary):
@@ -23,11 +27,21 @@ def contributions(scenario, age, year, inflation_index, prior_salary):
     anchor = min(year, max(map(int, limits)))
     published = limits[str(anchor)]
     factor = inflation_index if year > anchor else np.ones_like(inflation_index)
+
     def limit(name, increment=500):
-        return np.floor(published[name] * factor / increment) * increment if year > anchor else np.full_like(factor, published[name])
+        return (
+            np.floor(published[name] * factor / increment) * increment
+            if year > anchor
+            else np.full_like(factor, published[name])
+        )
+
     salary = scenario.salary * inflation_index
     employee = np.minimum(salary, limit("employee"))
-    catchup = limit("super_catchup" if 60 <= age <= 63 else "catchup") if age >= 50 else np.zeros_like(salary)
+    catchup = (
+        limit("super_catchup" if 60 <= age <= 63 else "catchup")
+        if age >= 50
+        else np.zeros_like(salary)
+    )
     catchup = np.minimum(catchup, np.maximum(0, salary - employee))
     roth = np.where(prior_salary > limit("roth_threshold", 5000), catchup, 0)
     traditional = employee + catchup - roth

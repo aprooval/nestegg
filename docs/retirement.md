@@ -205,3 +205,21 @@ The optional `scripts/check_retirement_safari.py --report PATH --app URL` checks
 export and local app with Apple's built-in SafariDriver, including a real 390px
 iframe viewport. It downloads no browser or driver. Packaging checks verify that
 calibration, policy and HTML/CSS/JS are present in the wheel.
+
+GitHub Actions runs the full suite on Python 3.11 and 3.13, lints/formats the
+retirement subsystem, proves the tax CLI imports without optional dependencies,
+and exercises an installed wheel outside the checkout. It requires no personal
+snapshot, connector credentials, or browser. Actions are pinned to immutable
+revisions with read-only repository permissions. Safari checks remain optional
+and visible: SafariDriver does not offer a headless mode. The default automated
+app tests use Streamlit's in-process test harness and open no windows.
+
+For local retirement formatting/lint checks use `ruff check src/nestegg/retire
+tests/test_retirement*.py apps/retirement_explorer.py scripts/build_retirement_history.py
+scripts/check_retirement_safari.py` and the same paths with `ruff format --check`.
+The formatter/linter version and project configuration are explicit so developer
+machine settings do not alter the checks. Existing tax/dashboard code is tested
+without imposing an unrelated formatting migration on it.
+`python scripts/format_retirement_assets.py --check` verifies the report's readable
+JavaScript and CSS with pinned Python-based formatters; omit `--check` to format.
+No Node, browser download, or hosted JavaScript toolchain is required.

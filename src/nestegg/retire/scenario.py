@@ -19,18 +19,14 @@ class Expense:
         if not isinstance(self.label, str) or not self.label.strip():
             raise ValueError("An expense description is required")
         if not 60 <= self.age <= 119 or not 1 <= self.years <= 40:
-            raise ValueError(
-                "Expense age or duration is outside the modeled retirement period"
-            )
+            raise ValueError("Expense age or duration is outside the modeled retirement period")
         if not isfinite(self.amount) or self.amount < 0:
             raise ValueError("Expense amount must be finite and nonnegative")
 
 
 @dataclass(frozen=True)
 class Scenario:
-    salary: (
-        float  # Match-eligible gross salary, required; never inferred from deposits.
-    )
+    salary: float  # Match-eligible gross salary, required; never inferred from deposits.
     current_age: int = 32
     retirement_age: int = 65
     horizon: int = 100
@@ -73,13 +69,8 @@ class Scenario:
         ):
             if type(getattr(self, key)) is not int:
                 raise ValueError(f"{key} must be an integer")
-        if (
-            not 18 <= self.current_age < self.retirement_age <= 80
-            or self.retirement_age < 60
-        ):
-            raise ValueError(
-                "Use current age 18+ and retirement age 60–80, after current age"
-            )
+        if not 18 <= self.current_age < self.retirement_age <= 80 or self.retirement_age < 60:
+            raise ValueError("Use current age 18+ and retirement age 60–80, after current age")
         if not self.retirement_age < self.horizon <= 120:
             raise ValueError("Horizon must follow retirement and be at most 120")
         if self.state != "CA" or self.filing_status != "single":
@@ -96,9 +87,7 @@ class Scenario:
             or not 0 <= self.seed < 2**64
             or self.block_years not in {1, 5, 10}
         ):
-            raise ValueError(
-                "Use a nonnegative 64-bit seed and 1, 5, or 10 year blocks"
-            )
+            raise ValueError("Use a nonnegative 64-bit seed and 1, 5, or 10 year blocks")
         for key in (
             "salary",
             "annual_spending",
@@ -111,9 +100,7 @@ class Scenario:
             if not isfinite(value) or value < 0:
                 raise ValueError(f"{key} must be finite and nonnegative")
         if self.salary <= 0 or self.annual_spending <= 0:
-            raise ValueError(
-                "Positive gross salary and retirement spending are required"
-            )
+            raise ValueError("Positive gross salary and retirement spending are required")
         for key in (
             "employer_match",
             "essential_fraction",
@@ -138,13 +125,8 @@ class Scenario:
         if not self.hsa_eligible and self.employer_hsa:
             raise ValueError("Employer HSA contributions require HSA eligibility")
         for expense in self.expenses:
-            if (
-                expense.age < self.retirement_age
-                or expense.age + expense.years > self.horizon
-            ):
-                raise ValueError(
-                    "Major expenses must fall within retirement and the horizon"
-                )
+            if expense.age < self.retirement_age or expense.age + expense.years > self.horizon:
+                raise ValueError("Major expenses must fall within retirement and the horizon")
 
     def to_dict(self):
         return asdict(self)

@@ -1,6 +1,6 @@
+import json
 from copy import deepcopy
 from dataclasses import replace
-import json
 
 import pytest
 
@@ -12,21 +12,46 @@ from nestegg.retire.scenario import Scenario, load_scenario
 
 
 def fixture():
-    return {"as_of": "2026-12-13", "accounts": {"accounts": [
-        {"id": "bank", "name": "Savings", "type": "Savings", "balance": 100},
-        {"id": "hsa", "name": "Health Savings Account", "type": "HSA", "balance": 200},
-        {"id": "plan", "name": "Mixed 401k", "type": "401k", "balance": 700,
-         "notes": json.dumps({"schema": "nestegg.account.v1", "asset_allocations": [
-             {"category": "tax_free", "amount": 400}, {"category": "unclassified", "amount": 300}]})}],
-        "total_asset_balance": 1000, "total_liabilities_balance": 0, "total_balance": 1000},
-        "history": {"snapshots": []}}
+    return {
+        "as_of": "2026-12-13",
+        "accounts": {
+            "accounts": [
+                {"id": "bank", "name": "Savings", "type": "Savings", "balance": 100},
+                {"id": "hsa", "name": "Health Savings Account", "type": "HSA", "balance": 200},
+                {
+                    "id": "plan",
+                    "name": "Mixed 401k",
+                    "type": "401k",
+                    "balance": 700,
+                    "notes": json.dumps(
+                        {
+                            "schema": "nestegg.account.v1",
+                            "asset_allocations": [
+                                {"category": "tax_free", "amount": 400},
+                                {"category": "unclassified", "amount": 300},
+                            ],
+                        }
+                    ),
+                },
+            ],
+            "total_asset_balance": 1000,
+            "total_liabilities_balance": 0,
+            "total_balance": 1000,
+        },
+        "history": {"snapshots": []},
+    }
 
 
 def test_monarch_balances_and_hsa_remain_distinct():
     data = fixture()
     saved = deepcopy(data)
     portfolio = import_portfolio(data)
-    assert (portfolio.roth, portfolio.hsa, portfolio.unresolved, portfolio.cash_excluded) == (400, 200, 300, 100)
+    assert (portfolio.roth, portfolio.hsa, portfolio.unresolved, portfolio.cash_excluded) == (
+        400,
+        200,
+        300,
+        100,
+    )
     assert portfolio.invested == 900
     assert data == saved
 
@@ -48,8 +73,18 @@ def test_hidden_assets_cannot_silently_disappear():
         import_portfolio(data)
 
 
-@pytest.mark.parametrize("change", [{"salary": float("nan")}, {"paths": 0}, {"state": "NY"},
-    {"annual_spending": -1}, {"retirement_age": 50}, {"taxable_basis_fraction": 1.1}, {"seed": -1}])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"salary": float("nan")},
+        {"paths": 0},
+        {"state": "NY"},
+        {"annual_spending": -1},
+        {"retirement_age": 50},
+        {"taxable_basis_fraction": 1.1},
+        {"seed": -1},
+    ],
+)
 def test_input_boundary_rejects_invalid_scenarios(change):
     with pytest.raises(ValueError):
         replace(Scenario(salary=100_000), **change)
@@ -73,7 +108,7 @@ def test_aligned_blocks_are_reproducible_complete_and_contiguous():
     for path in paths:
         for start in (0, 5):
             index = next(i for i, row in enumerate(history) if np.array_equal(row, path[start]))
-            np.testing.assert_array_equal(path[start:start+5], history[index:index+5])
+            np.testing.assert_array_equal(path[start : start + 5], history[index : index + 5])
     assert years[0] == 1928 and years[-1] >= 2024
-    assert history[:, 0].min() < -.40 and history[:, 0].max() > .45
+    assert history[:, 0].min() < -0.40 and history[:, 0].max() > 0.45
     assert diagnostics()["stock_loss_20_frequency"] > 0

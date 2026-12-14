@@ -30,9 +30,7 @@ def _compact(simulation, scenario, stress=False):
         "wealth": np.quantile(simulation.wealth, [0.05, 0.25, 0.50, 0.75, 0.95], axis=0)
         .round(2)
         .tolist(),
-        "spending": np.quantile(simulation.spending, [0.1, 0.5, 0.9], axis=0)
-        .round(2)
-        .tolist(),
+        "spending": np.quantile(simulation.spending, [0.1, 0.5, 0.9], axis=0).round(2).tolist(),
         "desired": simulation.desired[0].round(2).tolist(),
         "essential": simulation.essential[0].round(2).tolist(),
         "annual_tax": np.median(simulation.taxes, axis=0).round(2).tolist(),
@@ -53,25 +51,19 @@ def analyze(portfolio, scenario: Scenario, progress=None, comparisons=True):
                     (
                         f"contribution-{amount:g}-{spending}",
                         f"${amount:,.0f}/mo · {spending}",
-                        replace(
-                            scenario, monthly_taxable=amount, spending_policy=spending
-                        ),
+                        replace(scenario, monthly_taxable=amount, spending_policy=spending),
                         "contributions",
                         None,
                     )
                 )
-        treatments = (
-            ("traditional", "roth") if portfolio.unresolved else (scenario.unknown_tax,)
-        )
+        treatments = ("traditional", "roth") if portfolio.unresolved else (scenario.unknown_tax,)
         for tax in treatments:
             for basis in (0.0, 1.0):
                 jobs.append(
                     (
                         f"tax-{tax}-{basis:g}",
                         f"Unresolved → {tax} · {basis:.0%} starting basis",
-                        replace(
-                            scenario, unknown_tax=tax, taxable_basis_fraction=basis
-                        ),
+                        replace(scenario, unknown_tax=tax, taxable_basis_fraction=basis),
                         "assumptions",
                         None,
                     )
@@ -128,9 +120,7 @@ def analyze(portfolio, scenario: Scenario, progress=None, comparisons=True):
         "schema": "nestegg.retirement.report.v1",
         "model_version": MODEL_VERSION,
         "numpy_version": np.__version__,
-        "request_sha256": hashlib.sha256(
-            json.dumps(request, sort_keys=True).encode()
-        ).hexdigest(),
+        "request_sha256": hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest(),
         "portfolio": asdict(portfolio),
         "scenario": scenario.to_dict(),
         "calibration": calibration,
