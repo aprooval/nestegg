@@ -67,6 +67,8 @@ def main(argv: list[str] | None = None) -> None:
 
     from nestegg.dashboard.report import register
     register(groups)
+    from nestegg.retire.cli import register as register_retire
+    register_retire(groups)
 
     args = parser.parse_args(argv)
     args.func(args)

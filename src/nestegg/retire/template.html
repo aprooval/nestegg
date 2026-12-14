@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Retirement projections · NestEgg</title><style>/*__STYLES__*/</style></head>
+<body><main>
+<header><div><div class="eyebrow">NESTEGG <span> / RETIREMENT</span></div><h1>Retirement projections</h1><p id="subtitle"></p></div><button id="theme" aria-label="Toggle color theme">Theme</button></header>
+<aside class="notice"><span class="dot"></span><div><strong>Provisional model</strong><p id="provisional"></p></div></aside>
+<div class="toolbar"><label for="case">Scenario</label><select id="case"></select><span id="path-count"></span></div>
+<section class="metrics" aria-label="Selected scenario results">
+<article><span>Plan success</span><strong id="success"></strong><small id="sampling"></small></article>
+<article><span>Essential spending funded</span><strong id="essential-success"></strong><small id="horizon-label"></small></article>
+<article><span>Full budget funded</span><strong id="full-success"></strong><small>Every year, without spending cuts</small></article>
+<article><span>Median assets at retirement</span><strong id="retirement-assets"></strong><small>Today's purchasing power</small></article></section>
+<section class="panel"><div class="panel-head"><div><h2>Invested assets</h2><p>Median, 25–75% and 5–95% of simulated paths</p></div><span class="unit">REAL DOLLARS</span></div><div id="wealth-chart" class="chart"></div><p id="wealth-readout" class="readout" aria-live="polite"></p><p class="chart-note">Percentile bands describe outcomes across paths. They are not an individual path or a confidence interval for a forecast.</p></section>
+<div class="two-column"><section class="panel"><div class="panel-head"><div><h2>Retirement spending</h2><p>Actual funded spending and original budget</p></div></div><div id="spending-chart" class="chart"></div><p id="spending-readout" class="readout" aria-live="polite"></p></section>
+<section class="panel"><div class="panel-head"><div><h2>Longevity</h2><p>Funding success through each age</p></div></div><div id="longevity"></div><div class="mini-metrics" id="cuts"></div></section></div>
+<section class="panel"><h2>Contributions</h2><p>Monthly taxable investments in today's dollars, in addition to maximum eligible 401(k) and HSA contributions.</p><div class="table-scroll"><table id="contributions"></table></div></section>
+<div class="two-column"><section class="panel"><h2>Tax assumptions</h2><p>Alternative tax assignments and starting taxable basis. These are sensitivity cases, not guaranteed bounds.</p><div class="table-scroll"><table id="assumptions"></table></div></section>
+<section class="panel"><h2>Return assumptions</h2><p>Same inputs with different historical block lengths.</p><div class="table-scroll"><table id="blocks"></table></div><details><summary>Historical diagnostics</summary><div id="diagnostics"></div></details></section></div>
+<section class="panel"><h2>Historical stress sequences</h2><p>Observed returns beginning at retirement. Each is one illustration, with chronological historical accumulation before retirement; it is not a success probability or a matched starting portfolio comparison.</p><div class="table-scroll"><table id="stress"></table></div></section>
+<section class="panel"><h2>Sources and assumptions</h2><details open><summary>Plan settings</summary><dl id="settings"></dl></details><details><summary>Starting accounts</summary><div class="table-scroll"><table id="accounts"></table></div><p id="excluded"></p></details><details><summary>Model assumptions</summary><ul id="model-assumptions"></ul></details><details><summary>Calibration and references</summary><p id="calibration"></p><ul id="references"></ul><p id="reproducibility" class="hash"></p></details></section>
+<footer><span>Private report · calculated locally</span><button id="print">Print / PDF</button></footer>
+</main><script id="report-data" type="application/json">__REPORT_DATA__</script><script>/*__SCRIPT__*/</script></body></html>

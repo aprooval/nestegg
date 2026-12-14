@@ -10,7 +10,7 @@ a W-2 employee with RSUs.
 ## Setup
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -e ".[dev,app]"
+.venv/bin/pip install -e ".[dev,app,retire]"
 cp profiles/example_2026.toml profiles/me_2026.toml   # git-ignored; put your real numbers here
 ```
 
@@ -58,6 +58,34 @@ Monarch is the maintained source; the local snapshot is refreshed through its MC
 connection. Missing provider data and uncertain tax classifications remain explicit.
 See [dashboard data and refresh instructions](docs/dashboard.md).
 
+## Retirement projections
+
+```sh
+# Local app; open http://127.0.0.1:8502 in Safari.
+.venv/bin/nestegg retire app
+
+# Reproduce a saved scenario and export an interactive offline HTML report.
+.venv/bin/nestegg retire report --snapshot profiles/dashboard_snapshot.json \
+  --profile profiles/retirement_scenario.json --output profiles/retirement.html
+```
+
+The app loads the existing Monarch snapshot and classification settings, accepts
+scenario changes, and exports HTML, scenario JSON, and result JSON. Gross salary
+is required for the employer match; it is never inferred from deposits. Balances
+stay in Monarch. The 10,000-path model compares fixed/flexible spending, contribution
+amounts, longevity, unresolved tax sources, cost basis, block lengths, and historical
+stress sequences. Calculation, source adaptation, tax policy, and presentation are
+separate modules. NumPy and Streamlit remain optional; tax calculations still use
+only the standard library.
+
+The launcher binds to **127.0.0.1**, disables Streamlit usage telemetry and browser
+auto-launch, and retains CORS/XSRF protection. No Google browser or browser package
+is installed. Reports contain private financial information and work offline.
+The app is a local tool, with no authentication or hosted multi-user service.
+Keep it local; a shared deployment would need its own security architecture.
+
+See [retirement methodology, limitations, and verification](docs/retirement.md).
+
 ## Architecture
 ```
 src/nestegg/
@@ -74,6 +102,9 @@ src/nestegg/
     report.py      text rendering
   cli.py           `nestegg <group> <command>`: each feature area adds a subcommand group
   dashboard/       Monarch normalization, repayment projections, standalone HTML renderer
+  retire/          scenario/source adapters, historical calibration, account ledger,
+                   contribution/tax policy, pure Monte Carlo engine, comparisons,
+                   local app, CLI, and offline report
 apps/              UIs (Streamlit) on top of the library; no tax logic lives here
 profiles/          your data (only the example is tracked by git)
 docs/              research notes, one folder per domain
@@ -89,5 +120,5 @@ Design rules:
 |---|---|---|
 | Loans: payoff date, total interest, extra-payment scenarios | `nestegg/loans/` | amortization schedule as a pure function; `nestegg loan ...` subcommand |
 | Account-value trend extrapolated to retirement vs. S&P 500 | `nestegg/invest/` | fit growth from your history; benchmark series in `data/`; chart in `apps/` |
-| Retirement Monte Carlo (sequence of returns, spending, longevity) | `nestegg/retire/` | add `numpy`; can reuse `nestegg.tax` to model withdrawals after tax |
+| Retirement spending / earliest-age solvers | `nestegg/retire/` | build on the success simulator with matched paths; more states/statuses follow |
 | More tax years | `nestegg/tax/data/*_2027.toml` | data only |
