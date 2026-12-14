@@ -1,0 +1,78 @@
+from copy import deepcopy
+from dataclasses import replace
+import json
+
+import numpy as np
+import pytest
+
+from nestegg.retire.history import diagnostics, load_history, sample_history
+from nestegg.retire.inputs import import_portfolio, stale_splits
+from nestegg.retire.scenario import Scenario, load_scenario
+
+
+def fixture():
+    return {"as_of": "2026-12-13", "accounts": {"accounts": [
+        {"id": "bank", "name": "Savings", "type": "Savings", "balance": 100},
+        {"id": "hsa", "name": "Health Savings Account", "type": "HSA", "balance": 200},
+        {"id": "plan", "name": "Mixed 401k", "type": "401k", "balance": 700,
+         "notes": json.dumps({"schema": "nestegg.account.v1", "asset_allocations": [
+             {"category": "tax_free", "amount": 400}, {"category": "unclassified", "amount": 300}]})}],
+        "total_asset_balance": 1000, "total_liabilities_balance": 0, "total_balance": 1000},
+        "history": {"snapshots": []}}
+
+
+def test_monarch_balances_and_hsa_remain_distinct():
+    data = fixture()
+    saved = deepcopy(data)
+    portfolio = import_portfolio(data)
+    assert (portfolio.roth, portfolio.hsa, portfolio.unresolved, portfolio.cash_excluded) == (400, 200, 300, 100)
+    assert portfolio.invested == 900
+    assert data == saved
+
+
+def test_stale_split_requires_deliberate_unresolved_choice():
+    data = fixture()
+    data["accounts"]["accounts"][-1]["balance"] = 800
+    data["accounts"]["total_asset_balance"] = data["accounts"]["total_balance"] = 1100
+    assert stale_splits(data) == [("plan", "Mixed 401k")]
+    with pytest.raises(ValueError, match="does not match"):
+        import_portfolio(data)
+    assert import_portfolio(data, unresolved_accounts=("plan",)).unresolved == 800
+
+
+def test_hidden_assets_cannot_silently_disappear():
+    data = fixture()
+    data["accounts"]["total_asset_balance"] = data["accounts"]["total_balance"] = 1200
+    with pytest.raises(ValueError, match="coverage"):
+        import_portfolio(data)
+
+
+@pytest.mark.parametrize("change", [{"salary": float("nan")}, {"paths": 0}, {"state": "NY"},
+    {"annual_spending": -1}, {"retirement_age": 50}, {"taxable_basis_fraction": 1.1}, {"seed": -1}])
+def test_input_boundary_rejects_invalid_scenarios(change):
+    with pytest.raises(ValueError):
+        replace(Scenario(salary=100_000), **change)
+
+
+def test_profile_roundtrip_and_unknown_fields_fail(tmp_path):
+    profile = tmp_path / "scenario.json"
+    scenario = Scenario(salary=100_000)
+    profile.write_text(json.dumps(scenario.to_dict()))
+    assert load_scenario(profile) == scenario
+    data = scenario.to_dict() | {"typo_salary": 1}
+    profile.write_text(json.dumps(data))
+    with pytest.raises(TypeError):
+        load_scenario(profile)
+
+
+def test_aligned_blocks_are_reproducible_complete_and_contiguous():
+    years, history = load_history()
+    paths = sample_history(4, 13, 123, 5)
+    np.testing.assert_array_equal(paths, sample_history(4, 13, 123, 5))
+    for path in paths:
+        for start in (0, 5):
+            index = next(i for i, row in enumerate(history) if np.array_equal(row, path[start]))
+            np.testing.assert_array_equal(path[start:start+5], history[index:index+5])
+    assert years[0] == 1928 and years[-1] >= 2024
+    assert history[:, 0].min() < -.40 and history[:, 0].max() > .45
+    assert diagnostics()["stock_loss_20_frequency"] > 0

@@ -1,0 +1,14 @@
+{
+  "schema": "nestegg.retirement.history.v1",
+  "retrieved": "2026-12-13",
+  "start": 1928,
+  "end": 2024,
+  "observations": 97,
+  "sha256": "93593c3769fd9da5742841637271c2973231f44ac893b033cbc186aacabce4a8",
+  "returns_url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
+  "cpi_url": "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
+  "inflation_definition": "CPI-U US city average all items, non-seasonally adjusted; change in annual average of 12 monthly observations",
+  "alignment": "Nominal calendar-year S&P total returns, 10-year Treasury total returns, average 3-month T-bill return; same-year annual-average CPI change",
+  "exclusions": "2025 omitted: BLS has only 11 numeric monthly CPI observations. No interpolation. No partial current years.",
+  "caveats": "Rounded NYU HTML returns (two percentage decimals); annual-average CPI differs from December-to-December inflation; US-only proxies; historical sample is not a future forecast."
+}

@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nestegg"
 version = "0.1.0"
-description = "Personal finance modeling: taxes, and (soon) loans, projections, retirement Monte Carlo."
+description = "Private personal finance models, dashboards, and retirement projections."
 requires-python = ">=3.11"
 dependencies = []  # core library is stdlib-only
 
 [project.optional-dependencies]
 app = ["streamlit>=1.30"]
+retire = ["numpy>=2.0,<3"]
 dev = ["pytest>=7"]
 
 [project.scripts]
@@ -22,6 +23,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "nestegg.tax" = ["data/*.toml"]
 "nestegg.dashboard" = ["*.html", "*.css", "*.js"]
+"nestegg.retire" = ["data/*.csv", "data/*.json", "data/*.toml", "*.html", "*.css", "*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
