@@ -47,14 +47,10 @@ def main():
         )
         uploaded_profile = st.file_uploader("Saved scenario", type="json")
     if uploaded is None and not snapshot_path.exists():
-        st.info(
-            "Load a Monarch dashboard snapshot to start. Balances stay in that data source."
-        )
+        st.info("Load a Monarch dashboard snapshot to start. Balances stay in that data source.")
         return
     try:
-        snapshot_bytes = (
-            uploaded.getvalue() if uploaded is not None else snapshot_path.read_bytes()
-        )
+        snapshot_bytes = uploaded.getvalue() if uploaded is not None else snapshot_path.read_bytes()
         snapshot = json.loads(snapshot_bytes)
         config = (
             json.loads(uploaded_config.getvalue())
@@ -65,14 +61,10 @@ def main():
                 else {}
             )
         )
-        defaults = {
-            f.name: f.default for f in fields(Scenario) if f.default is not MISSING
-        }
+        defaults = {f.name: f.default for f in fields(Scenario) if f.default is not MISSING}
         defaults["salary"] = None
         if uploaded_profile is not None:
-            defaults.update(
-                scenario_from_dict(json.loads(uploaded_profile.getvalue())).to_dict()
-            )
+            defaults.update(scenario_from_dict(json.loads(uploaded_profile.getvalue())).to_dict())
         stale = stale_splits(snapshot)
     except (ValueError, KeyError, TypeError) as exc:
         st.error(f"Invalid source data: {exc}")
@@ -100,16 +92,12 @@ def main():
             horizon = st.selectbox(
                 "Longevity horizon",
                 sorted({90, 95, 100, defaults["horizon"]}),
-                index=sorted({90, 95, 100, defaults["horizon"]}).index(
-                    defaults["horizon"]
-                ),
+                index=sorted({90, 95, 100, defaults["horizon"]}).index(defaults["horizon"]),
             )
             salary = st.number_input(
                 "Match-eligible gross salary",
                 min_value=0.0,
-                value=float(defaults["salary"])
-                if defaults["salary"] is not None
-                else None,
+                value=float(defaults["salary"]) if defaults["salary"] is not None else None,
                 step=5000.0,
                 placeholder="Required",
                 help="Needed for the 3% employer match. Net deposits do not establish gross salary.",
@@ -184,9 +172,7 @@ def main():
                 unresolved = st.multiselect(
                     "Stale accounts to treat as unresolved",
                     list(options),
-                    default=[
-                        i for i in defaults["unresolved_accounts"] if i in options
-                    ],
+                    default=[i for i in defaults["unresolved_accounts"] if i in options],
                     format_func=options.__getitem__,
                 )
             with st.expander("Spending and healthcare"):
@@ -262,18 +248,14 @@ def main():
                         "years": st.column_config.NumberColumn(
                             "Years", min_value=1, max_value=40, step=1, required=True
                         ),
-                        "label": st.column_config.TextColumn(
-                            "Description", required=True
-                        ),
+                        "label": st.column_config.TextColumn("Description", required=True),
                     },
                 )
             with st.expander("Simulation"):
                 paths = st.selectbox(
                     "Paths",
                     sorted({1000, 10000, 50000, defaults["paths"]}),
-                    index=sorted({1000, 10000, 50000, defaults["paths"]}).index(
-                        defaults["paths"]
-                    ),
+                    index=sorted({1000, 10000, 50000, defaults["paths"]}).index(defaults["paths"]),
                 )
                 seed = st.number_input(
                     "Random seed",
@@ -308,17 +290,13 @@ def main():
                     value=100 * defaults["bond_income_yield"],
                     step=0.5,
                 )
-                compare = st.checkbox(
-                    "Run contribution and assumption comparisons", value=True
-                )
+                compare = st.checkbox("Run contribution and assumption comparisons", value=True)
             submitted = st.form_submit_button(
                 "Run projections", type="primary", use_container_width=True
             )
     if submitted:
         if salary is None or salary <= 0:
-            st.error(
-                "Enter a positive match-eligible gross salary before running your plan."
-            )
+            st.error("Enter a positive match-eligible gross salary before running your plan.")
         else:
             try:
                 records = events.to_dict("records")
@@ -360,16 +338,12 @@ def main():
                     equity_dividend_yield=dividend / 100,
                     bond_income_yield=bond_yield / 100,
                 )
-                portfolio = import_portfolio(
-                    snapshot, config, scenario.unresolved_accounts
-                )
+                portfolio = import_portfolio(snapshot, config, scenario.unresolved_accounts)
                 bar = st.progress(0.0, text="Preparing matched paths")
                 result = analyze(
                     portfolio,
                     scenario,
-                    progress=lambda n, total, label: bar.progress(
-                        n / total, text=label
-                    ),
+                    progress=lambda n, total, label: bar.progress(n / total, text=label),
                     comparisons=compare,
                 )
                 bar.empty()
@@ -384,13 +358,9 @@ def main():
         source_hash = hashlib.sha256(
             snapshot_bytes + json.dumps(config, sort_keys=True).encode()
         ).hexdigest()
-        st.caption(
-            "Results show the last completed run. Submit the form to apply changed inputs."
-        )
+        st.caption("Results show the last completed run. Submit the form to apply changed inputs.")
         if source_hash != st.session_state["retirement_source"]:
-            st.warning(
-                "The source data changed since this run. Rerun before using these results."
-            )
+            st.warning("The source data changed since this run. Rerun before using these results.")
         html = render_report(result)
         a, b, c = st.columns(3)
         a.download_button("Export HTML report", html, "retirement.html", "text/html")
@@ -417,15 +387,11 @@ def main():
                 portfolio = import_portfolio(snapshot, config)
                 a, b, c = st.columns(3)
                 a.metric("Invested assets", f"${portfolio.invested:,.0f}")
-                b.metric(
-                    "Unresolved tax classification", f"${portfolio.unresolved:,.0f}"
-                )
+                b.metric("Unresolved tax classification", f"${portfolio.unresolved:,.0f}")
                 c.metric("Cash outside portfolio", f"${portfolio.cash_excluded:,.0f}")
         except (ValueError, KeyError, TypeError) as exc:
             st.error(f"Invalid source data: {exc}")
-        st.info(
-            "Enter gross salary, review the assumptions, and select Run projections."
-        )
+        st.info("Enter gross salary, review the assumptions, and select Run projections.")
         st.markdown(
             "**Included:** success by retirement age and spending; fixed versus flexible spending; contribution comparisons; tax classification and basis sensitivity; historical stress sequences.\n\n**Later modes:** solve sustainable spending and earliest retirement age; additional states and filing statuses."
         )

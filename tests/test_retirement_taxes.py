@@ -4,52 +4,63 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
+from nestegg.core import FilingStatus
 from nestegg.retire.inputs import Portfolio
-from nestegg.retire.ledger import HSA, TAXABLE, Ledger
+from nestegg.retire.ledger import TAXABLE, Ledger
 from nestegg.retire.policy import contributions, required_distribution, stock_weight
 from nestegg.retire.scenario import Scenario
 from nestegg.retire.taxes import liability, taxable_social_security
 from nestegg.retire.withdrawals import fund_retirement
 from nestegg.tax.engine import estimate
 from nestegg.tax.profile import Profile
-from nestegg.core import FilingStatus
 
 
-@pytest.mark.parametrize("income,gain,dividend", [(30_000, 0, 0), (250_000, 0, 0), (50_000, 70_000, 2000), (1_000_000, 200_000, 5000)])
+@pytest.mark.parametrize(
+    "income,gain,dividend",
+    [(30_000, 0, 0), (250_000, 0, 0), (50_000, 70_000, 2000), (1_000_000, 200_000, 5000)],
+)
 def test_retirement_tax_matches_existing_engine_for_shared_rules(income, gain, dividend):
-    p = Profile(tax_year=2026, filing_status=FilingStatus.SINGLE, other_ordinary_income=income, realized_long_term_gains=gain,
-                ordinary_dividends=dividend, qualified_dividends=dividend)
+    p = Profile(
+        tax_year=2026,
+        filing_status=FilingStatus.SINGLE,
+        other_ordinary_income=income,
+        realized_long_term_gains=gain,
+        ordinary_dividends=dividend,
+        qualified_dividends=dividend,
+    )
     expected = estimate(p)
-    actual = liability(np.array([income]), np.array([gain]), np.array([dividend]), 0, 0, 0, 60, 2026, 1)
-    assert actual.federal[0] == pytest.approx(expected.federal.income_tax, abs=.01)
-    assert actual.california[0] == pytest.approx(expected.california.income_tax, abs=.01)
+    actual = liability(
+        np.array([income]), np.array([gain]), np.array([dividend]), 0, 0, 0, 60, 2026, 1
+    )
+    assert actual.federal[0] == pytest.approx(expected.federal.income_tax, abs=0.01)
+    assert actual.california[0] == pytest.approx(expected.california.income_tax, abs=0.01)
 
 
 def test_dividends_are_not_added_twice_and_reinvestment_changes_basis():
     scenario = Scenario(salary=100_000)
     ledger = Ledger.start(Portfolio(taxable=1000), scenario, 1, 1)
-    income = ledger.grow(np.array([[.10, 0]]), np.array([[.02, 0]]), 0, fraction=1)
+    income = ledger.grow(np.array([[0.10, 0]]), np.array([[0.02, 0]]), 0, fraction=1)
     assert ledger.total[0] == pytest.approx(1100)
     assert ledger.basis[0, TAXABLE].sum() == pytest.approx(1020)
     assert income[0, TAXABLE].sum() == pytest.approx(20)
-    paid, gain = ledger.sell(TAXABLE, np.array([550.]))
+    paid, gain = ledger.sell(TAXABLE, np.array([550.0]))
     assert paid[0] == 550 and gain[0] == pytest.approx(40)
     assert ledger.basis[0, TAXABLE].sum() == pytest.approx(510)
 
 
 def test_rebalancing_realizes_only_sold_gains_and_conserves_assets():
-    ledger = Ledger.start(Portfolio(taxable=1000, hsa=100), Scenario(salary=100_000), .5, 1)
+    ledger = Ledger.start(Portfolio(taxable=1000, hsa=100), Scenario(salary=100_000), 0.5, 1)
     ledger.values[:, :, 0] *= 2
     before = ledger.total.copy()
-    gain, hsa_gain = ledger.rebalance(.5)
+    gain, hsa_gain = ledger.rebalance(0.5)
     np.testing.assert_allclose(ledger.total, before)
     assert gain[0] == 125 and hsa_gain[0] == 12.5
     assert ledger.basis[0, TAXABLE].sum() == 1125
 
 
 def test_hsa_ca_earnings_taxed_while_qualified_federal_distribution_is_exempt():
-    baseline = liability(np.array([50_000.]), 0, 0, 0, 0, 0, 65, 2027, 1)
-    earnings = liability(np.array([50_000.]), 0, 0, 0, 1000, 0, 65, 2027, 1)
+    baseline = liability(np.array([50_000.0]), 0, 0, 0, 0, 0, 65, 2027, 1)
+    earnings = liability(np.array([50_000.0]), 0, 0, 0, 1000, 0, 65, 2027, 1)
     assert earnings.federal[0] == baseline.federal[0]
     assert earnings.california[0] > baseline.california[0]
 
@@ -57,56 +68,81 @@ def test_hsa_ca_earnings_taxed_while_qualified_federal_distribution_is_exempt():
 def test_social_security_and_fixed_niit_threshold():
     assert taxable_social_security(0, 20_000) == 0
     assert taxable_social_security(100_000, 20_000) == 17_000
-    taxes = liability(np.array([300_000.]), 0, 0, 0, 0, 20_000, 70, 2050, 2)
+    taxes = liability(np.array([300_000.0]), 0, 0, 0, 0, 20_000, 70, 2050, 2)
     assert taxes.magi[0] == 317_000
 
 
 def test_published_limits_match_cap_and_roth_catchup():
     scenario = Scenario(salary=200_000)
-    traditional, roth, hsa, deduction, salary = contributions(scenario, 55, 2027, np.ones(1), np.array([200_000]))
+    traditional, roth, hsa, deduction, _salary = contributions(
+        scenario, 55, 2027, np.ones(1), np.array([200_000])
+    )
     assert traditional[0] == 25_500 + 6000
     assert roth[0] == 8500
     assert hsa[0] == 5500
     assert deduction[0] == 25_500
     low = contributions(replace(scenario, salary=10_000), 55, 2027, np.ones(1), np.array([10_000]))
     assert low[0][0] + low[1][0] <= 10_000
-    very_high = contributions(replace(scenario, salary=1_000_000), 40, 2027, np.ones(1), np.array([1_000_000]))
-    assert very_high[0][0] == 25_500 + .03 * 375_000
+    very_high = contributions(
+        replace(scenario, salary=1_000_000), 40, 2027, np.ones(1), np.array([1_000_000])
+    )
+    assert very_high[0][0] == 25_500 + 0.03 * 375_000
 
 
 def test_glide_path_and_rmd_age75():
-    assert [stock_weight(a, 65) for a in (32, 40, 65, 72, 100)] == [.9, .9, .5, .3, .3]
-    assert required_distribution(np.array([246_000.]), 74)[0] == 0
-    assert required_distribution(np.array([246_000.]), 75)[0] == 10_000
+    assert [stock_weight(a, 65) for a in (32, 40, 65, 72, 100)] == [0.9, 0.9, 0.5, 0.3, 0.3]
+    assert required_distribution(np.array([246_000.0]), 74)[0] == 0
+    assert required_distribution(np.array([246_000.0]), 75)[0] == 10_000
 
 
 def funding(ledger, spending, medical=0, rmd=0, age=65):
     z = np.zeros(ledger.values.shape[0])
-    return fund_retirement(ledger, np.full_like(z, spending), np.full_like(z, medical),
-                           np.full_like(z, rmd), z,z,z,z,z,z,z,z,z,age,2027,np.ones_like(z),.5)
+    return fund_retirement(
+        ledger,
+        np.full_like(z, spending),
+        np.full_like(z, medical),
+        np.full_like(z, rmd),
+        z,
+        z,
+        z,
+        z,
+        z,
+        z,
+        z,
+        z,
+        z,
+        age,
+        2027,
+        np.ones_like(z),
+        0.5,
+    )
 
 
 def test_withdrawals_pay_taxes_and_preserve_cash_identity():
-    ledger = Ledger.start(Portfolio(traditional=1_000_000), Scenario(salary=100_000), .5, 1)
+    ledger = Ledger.start(Portfolio(traditional=1_000_000), Scenario(salary=100_000), 0.5, 1)
     funded = funding(ledger, 100_000)
-    assert funded.delivered[0] == pytest.approx(100_000, abs=.01)
+    assert funded.delivered[0] == pytest.approx(100_000, abs=0.01)
     assert funded.taxes[0] > 20_000
-    assert ledger.total[0] + funded.delivered[0] + funded.taxes[0] == pytest.approx(1_000_000, abs=.01)
+    assert ledger.total[0] + funded.delivered[0] + funded.taxes[0] == pytest.approx(
+        1_000_000, abs=0.01
+    )
 
 
 def test_rmd_surplus_reinvested_and_hsa_is_available_after_65():
-    ledger = Ledger.start(Portfolio(traditional=1_000_000), Scenario(salary=100_000), .5, 1)
+    ledger = Ledger.start(Portfolio(traditional=1_000_000), Scenario(salary=100_000), 0.5, 1)
     funded = funding(ledger, 1000, rmd=100_000, age=75)
     assert funded.reinvested[0] > 70_000
     assert ledger.values[:, TAXABLE].sum() == funded.reinvested[0]
-    assert ledger.total[0] + funded.delivered[0] + funded.taxes[0] == pytest.approx(1_000_000, abs=.01)
-    ledger = Ledger.start(Portfolio(hsa=100_000), Scenario(salary=100_000), .5, 1)
+    assert ledger.total[0] + funded.delivered[0] + funded.taxes[0] == pytest.approx(
+        1_000_000, abs=0.01
+    )
+    ledger = Ledger.start(Portfolio(hsa=100_000), Scenario(salary=100_000), 0.5, 1)
     funded = funding(ledger, 20_000, medical=10_000)
-    assert funded.delivered[0] == pytest.approx(20_000, abs=.01)
+    assert funded.delivered[0] == pytest.approx(20_000, abs=0.01)
 
 
 def test_exhausted_portfolio_reports_actual_shortfall():
-    ledger = Ledger.start(Portfolio(roth=100), Scenario(salary=100_000), .5, 1)
+    ledger = Ledger.start(Portfolio(roth=100), Scenario(salary=100_000), 0.5, 1)
     funded = funding(ledger, 100_000)
     assert funded.delivered[0] == pytest.approx(100)
-    assert ledger.total[0] == pytest.approx(0, abs=.001)
+    assert ledger.total[0] == pytest.approx(0, abs=0.001)

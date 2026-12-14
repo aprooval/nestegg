@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import json
 from pathlib import Path
 
@@ -27,6 +29,9 @@ def test_report_has_matched_comparisons_reproducibility_and_no_remote_assets():
     report = render_report(result)
     assert "connect-src 'none'" in report
     assert "script-src 'sha256-" in report
+    script = report.split("<script>")[1].split("</script>")[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    assert f"script-src 'sha256-{digest}'" in report
     assert "<script src=" not in report and "<link " not in report
     assert "__REPORT_DATA__" not in report
     assert "/*__SCRIPT__*/" not in report
@@ -48,12 +53,10 @@ def test_untrusted_labels_cannot_close_script_or_replace_template_markers():
     result = analyze(import_portfolio(fixture()), s, comparisons=False)
     report = render_report(result)
     assert "</script><script>alert(1)" not in report
-    encoded = report.split('<script id="report-data" type="application/json">')[
-        1
-    ].split("</script>")[0]
-    assert (
-        json.loads(encoded)["scenario"]["expenses"][0]["label"] == s.expenses[0].label
-    )
+    encoded = report.split('<script id="report-data" type="application/json">')[1].split(
+        "</script>"
+    )[0]
+    assert json.loads(encoded)["scenario"]["expenses"][0]["label"] == s.expenses[0].label
 
 
 def test_cli_report_export_and_validation(tmp_path, capsys):
@@ -105,14 +108,12 @@ def test_streamlit_requires_salary_and_runs_then_exports(tmp_path, monkeypatch):
     next(b for b in at.button if b.label == "Run projections").click().run()
     assert not at.exception
     assert any("gross salary" in error.value for error in at.error)
-    next(
-        n for n in at.number_input if n.label == "Match-eligible gross salary"
-    ).set_value(100_000.0)
+    next(n for n in at.number_input if n.label == "Match-eligible gross salary").set_value(
+        100_000.0
+    )
     next(n for n in at.selectbox if n.label == "Paths").set_value(1000)
     next(
-        n
-        for n in at.checkbox
-        if n.label == "Run contribution and assumption comparisons"
+        n for n in at.checkbox if n.label == "Run contribution and assumption comparisons"
     ).uncheck()
     next(b for b in at.button if b.label == "Run projections").click().run()
     assert not at.exception

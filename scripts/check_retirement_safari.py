@@ -80,29 +80,19 @@ def main():
         js(
             "const s=document.getElementById('case');s.value='contribution-6000-fixed';s.dispatchEvent(new Event('change'));return true;"
         )
-        assert (
-            js("return document.getElementById('retirement-assets').textContent")
-            != initial
-        )
+        assert js("return document.getElementById('retirement-assets').textContent") != initial
         assert js("return document.querySelectorAll('tr.selected').length") == 1
         js(
             "document.querySelector('#wealth-chart svg').dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));return true;"
         )
-        assert "Age 100" in js(
-            "return document.getElementById('wealth-readout').textContent"
-        )
+        assert "Age 100" in js("return document.getElementById('wealth-readout').textContent")
         js("document.documentElement.dataset.theme='dark';return true;")
-        assert (
-            js("return getComputedStyle(document.body).backgroundColor")
-            == "rgb(24, 24, 24)"
-        )
+        assert js("return getComputedStyle(document.body).backgroundColor") == "rgb(24, 24, 24)"
         screenshot("retirement-safari-dark.png")
         js(
             "const s=document.getElementById('case');s.value='stress-1929';s.dispatchEvent(new Event('change'));return true;"
         )
-        assert "not a probability" in js(
-            "return document.getElementById('sampling').textContent"
-        )
+        assert "not a probability" in js("return document.getElementById('sampling').textContent")
         js("window.dispatchEvent(new Event('beforeprint'));return true;")
         assert js("return [...document.querySelectorAll('details')].every(d=>d.open)")
         js("window.dispatchEvent(new Event('afterprint'));return true;")
@@ -117,14 +107,10 @@ def main():
             + '"></iframe></body></html>'
         )
         command("POST", prefix + "/url", {"url": wrapper.as_uri()})
-        frame = command(
-            "POST", prefix + "/element", {"using": "css selector", "value": "iframe"}
-        )
+        frame = command("POST", prefix + "/element", {"using": "css selector", "value": "iframe"})
         command("POST", prefix + "/frame", {"id": frame})
         wait("return document.querySelectorAll('.chart svg').length===2")
-        assert js(
-            "return innerWidth===390 && document.documentElement.scrollWidth<=390"
-        )
+        assert js("return innerWidth===390 && document.documentElement.scrollWidth<=390")
         command("POST", prefix + "/frame", {"id": None})
         screenshot("retirement-safari-mobile.png")
         if args.app:
@@ -134,9 +120,7 @@ def main():
                 30,
             )
             assert js("return document.body.textContent.includes('Enter gross salary')")
-            assert not js(
-                "return !!document.querySelector('[data-testid=stException]')"
-            )
+            assert not js("return !!document.querySelector('[data-testid=stException]')")
             external = js(
                 "return performance.getEntriesByType('resource').filter(r=>/^https?:/.test(r.name)&&!r.name.startsWith(location.origin)).map(r=>r.name)"
             )

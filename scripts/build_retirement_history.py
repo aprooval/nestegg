@@ -6,13 +6,13 @@ No network requests or personal data. Review the CSV and metadata diff on refres
 """
 
 import argparse
-from collections import defaultdict
 import csv
-from datetime import date
 import glob
 import hashlib
-from html.parser import HTMLParser
 import json
+from collections import defaultdict
+from datetime import date
+from html.parser import HTMLParser
 from pathlib import Path
 
 
@@ -47,7 +47,12 @@ def main():
     args = parser.parse_args()
     table = Table()
     table.feed(args.returns.read_text())
-    assert table.rows[1][1:5] == ["S&P 500 (includes dividends)", "US Small cap (bottom decile)", "3-month T.Bill", "US T. Bond (10-year)"]
+    assert table.rows[1][1:5] == [
+        "S&P 500 (includes dividends)",
+        "US Small cap (bottom decile)",
+        "3-month T.Bill",
+        "US T. Bond (10-year)",
+    ]
     months = defaultdict(dict)
     for filename in glob.glob(args.cpi):
         raw = json.loads(Path(filename).read_text())
@@ -71,16 +76,27 @@ def main():
             if year >= args.retrieved.year or year not in cpi or year - 1 not in cpi:
                 continue
             included.append(year)
-            writer.writerow([year, *[f"{float(row[i].rstrip('%')) / 100:.8f}" for i in (1, 4, 3)], f"{cpi[year]/cpi[year-1]-1:.8f}"])
-    metadata = {"schema": "nestegg.retirement.history.v1", "retrieved": str(args.retrieved),
-        "start": min(included), "end": max(included), "observations": len(included),
+            writer.writerow(
+                [
+                    year,
+                    *[f"{float(row[i].rstrip('%')) / 100:.8f}" for i in (1, 4, 3)],
+                    f"{cpi[year] / cpi[year - 1] - 1:.8f}",
+                ]
+            )
+    metadata = {
+        "schema": "nestegg.retirement.history.v1",
+        "retrieved": str(args.retrieved),
+        "start": min(included),
+        "end": max(included),
+        "observations": len(included),
         "sha256": hashlib.sha256((output / "history.csv").read_bytes()).hexdigest(),
         "returns_url": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
         "cpi_url": "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
         "inflation_definition": "CPI-U US city average all items, non-seasonally adjusted; change in annual average of 12 monthly observations",
         "alignment": "Nominal calendar-year S&P total returns, 10-year Treasury total returns, average 3-month T-bill return; same-year annual-average CPI change",
         "exclusions": "2025 omitted: BLS has only 11 numeric monthly CPI observations. No interpolation. No partial current years.",
-        "caveats": "Rounded NYU HTML returns (two percentage decimals); annual-average CPI differs from December-to-December inflation; US-only proxies; historical sample is not a future forecast."}
+        "caveats": "Rounded NYU HTML returns (two percentage decimals); annual-average CPI differs from December-to-December inflation; US-only proxies; historical sample is not a future forecast.",
+    }
     (output / "history.json").write_text(json.dumps(metadata, indent=2) + "\n")
     print(f"Built {len(included)} aligned years ({min(included)}–{max(included)})")
 

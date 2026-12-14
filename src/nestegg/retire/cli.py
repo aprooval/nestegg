@@ -9,17 +9,11 @@ from pathlib import Path
 
 
 def register(groups):
-    group = groups.add_parser(
-        "retire", help="local retirement projections and HTML reports"
-    )
+    group = groups.add_parser("retire", help="local retirement projections and HTML reports")
     commands = group.add_subparsers(dest="retire_command", required=True)
-    report = commands.add_parser(
-        "report", help="calculate and export a standalone HTML report"
-    )
+    report = commands.add_parser("report", help="calculate and export a standalone HTML report")
     report.add_argument("--snapshot", required=True)
-    report.add_argument(
-        "--profile", required=True, help="retirement scenario JSON; no balances"
-    )
+    report.add_argument("--profile", required=True, help="retirement scenario JSON; no balances")
     report.add_argument(
         "--config",
         help="dashboard classification JSON; defaults to snapshot's sibling dashboard_config.json",
@@ -27,13 +21,9 @@ def register(groups):
     report.add_argument("--seed", type=int)
     report.add_argument("--paths", type=int)
     report.add_argument("--output", default="profiles/retirement.html")
-    report.add_argument(
-        "--selected-only", action="store_true", help="omit comparison runs"
-    )
+    report.add_argument("--selected-only", action="store_true", help="omit comparison runs")
     report.set_defaults(func=_report)
-    app = commands.add_parser(
-        "app", help="serve only on localhost; open the URL in Safari"
-    )
+    app = commands.add_parser("app", help="serve only on localhost; open the URL in Safari")
     app.add_argument("--port", type=int, default=8502)
     app.set_defaults(func=_app)
 
@@ -48,21 +38,13 @@ def _report(args):
 
     scenario = load_scenario(args.profile)
     overrides = {
-        name: getattr(args, name)
-        for name in ("seed", "paths")
-        if getattr(args, name) is not None
+        name: getattr(args, name) for name in ("seed", "paths") if getattr(args, name) is not None
     }
     scenario = replace(scenario, **overrides)
     config_path = (
-        Path(args.config)
-        if args.config
-        else Path(args.snapshot).with_name("dashboard_config.json")
+        Path(args.config) if args.config else Path(args.snapshot).with_name("dashboard_config.json")
     )
-    config = (
-        json.loads(config_path.read_text())
-        if args.config or config_path.exists()
-        else {}
-    )
+    config = json.loads(config_path.read_text()) if args.config or config_path.exists() else {}
     portfolio = import_portfolio(
         json.loads(Path(args.snapshot).read_text()),
         config,

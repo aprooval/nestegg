@@ -20,10 +20,28 @@ class Withdrawal:
     unpaid_tax: np.ndarray
 
 
-def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, surcharge,
-                    dividends, treasury_interest, realized_gains, ca_hsa_income, ca_hsa_gains,
-                    loss_carry, ca_loss_carry, age, year, index, weight,
-                    *, ordinary_before=0, benefit_cash=None):
+def fund_retirement(
+    ledger: Ledger,
+    spending,
+    healthcare,
+    rmd,
+    social_security,
+    surcharge,
+    dividends,
+    treasury_interest,
+    realized_gains,
+    ca_hsa_income,
+    ca_hsa_gains,
+    loss_carry,
+    ca_loss_carry,
+    age,
+    year,
+    index,
+    weight,
+    *,
+    ordinary_before=0,
+    benefit_cash=None,
+):
     """RMD → qualified HSA → taxable → traditional → Roth → nonmedical HSA (65+).
 
     Capital-loss carryovers are positive amounts, independent by jurisdiction.
@@ -35,8 +53,12 @@ def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, 
     rmd_paid, _ = ledger.sell(TRADITIONAL, rmd)
     medical_paid, medical_gain = ledger.sell(HSA, np.minimum(healthcare, spending))
     balances = ledger.values.sum(axis=2)
-    gain_fraction = np.divide((ledger.values - ledger.basis).sum(axis=2), balances,
-                              out=np.zeros_like(balances), where=balances > 0)
+    gain_fraction = np.divide(
+        (ledger.values - ledger.basis).sum(axis=2),
+        balances,
+        out=np.zeros_like(balances),
+        where=balances > 0,
+    )
     cash = rmd_paid + medical_paid + (social_security if benefit_cash is None else benefit_cash)
     maximum = balances[:, TAXABLE] + balances[:, TRADITIONAL] + balances[:, ROTH]
     if age >= 65:
@@ -52,15 +74,29 @@ def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, 
             left -= draws[:, account]
         taxable_gains = realized_gains + draws[:, TAXABLE] * gain_fraction[:, TAXABLE]
         fed_net = taxable_gains - loss_carry
-        ca_net = taxable_gains + ca_hsa_gains + medical_gain + draws[:, HSA] * gain_fraction[:, HSA] - ca_loss_carry
+        ca_net = (
+            taxable_gains
+            + ca_hsa_gains
+            + medical_gain
+            + draws[:, HSA] * gain_fraction[:, HSA]
+            - ca_loss_carry
+        )
         fed_allowed = np.maximum(fed_net, -3000)
         ca_allowed = np.maximum(ca_net, -3000)
         # Nonmedical HSA distributions after 65 are federally ordinary income;
         # CA taxes investment gains, not the distribution of already-taxed basis.
         ordinary = ordinary_before + rmd_paid + draws[:, TRADITIONAL] + draws[:, HSA]
-        tax = liability(ordinary, fed_allowed, dividends, treasury_interest,
-                        ca_hsa_income + ca_allowed - fed_allowed - draws[:, HSA],
-                        social_security, age, year, index)
+        tax = liability(
+            ordinary,
+            fed_allowed,
+            dividends,
+            treasury_interest,
+            ca_hsa_income + ca_allowed - fed_allowed - draws[:, HSA],
+            social_security,
+            age,
+            year,
+            index,
+        )
         net = cash + amount - tax.total - surcharge
         return net, draws, tax, np.maximum(0, -fed_net - 3000), np.maximum(0, -ca_net - 3000)
 
@@ -68,7 +104,7 @@ def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, 
     # RMD excess, and all account exhaustion points. No guessed effective rate.
     lower, upper = zero.copy(), maximum.copy()
     for _ in range(36):
-        midpoint = (lower + upper) * .5
+        midpoint = (lower + upper) * 0.5
         net, _, _, _, _ = evaluate(midpoint)
         needs_more = net < spending
         lower = np.where(needs_more, midpoint, lower)
@@ -81,5 +117,13 @@ def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, 
         ledger.sell(account, draws[:, account])
     excess = np.maximum(0, net - spending)
     ledger.buy(TAXABLE, excess, weight)
-    return Withdrawal(np.minimum(spending, np.maximum(0, net)), tax.total + surcharge, tax.magi,
-                      carry, ca_carry, rmd_paid + medical_paid + amount, excess, np.maximum(0, -net))
+    return Withdrawal(
+        np.minimum(spending, np.maximum(0, net)),
+        tax.total + surcharge,
+        tax.magi,
+        carry,
+        ca_carry,
+        rmd_paid + medical_paid + amount,
+        excess,
+        np.maximum(0, -net),
+    )

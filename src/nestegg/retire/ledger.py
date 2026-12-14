@@ -20,8 +20,13 @@ class Ledger:
     @classmethod
     def start(cls, portfolio, scenario, weight, paths):
         balances = [portfolio.taxable, portfolio.traditional, portfolio.roth, portfolio.hsa]
-        balances[TRADITIONAL if scenario.unknown_tax == "traditional" else ROTH] += portfolio.unresolved
-        values = np.broadcast_to(np.asarray(balances, dtype=float)[None, :, None] * np.array([weight, 1 - weight]), (paths, 4, 2)).copy()
+        balances[TRADITIONAL if scenario.unknown_tax == "traditional" else ROTH] += (
+            portfolio.unresolved
+        )
+        values = np.broadcast_to(
+            np.asarray(balances, dtype=float)[None, :, None] * np.array([weight, 1 - weight]),
+            (paths, 4, 2),
+        ).copy()
         basis = values.copy()
         basis[:, TAXABLE] *= scenario.taxable_basis_fraction
         basis[:, HSA] *= scenario.hsa_ca_basis_fraction
@@ -53,7 +58,7 @@ class Ledger:
         self.values = target
         return gains[:, TAXABLE], gains[:, HSA]
 
-    def grow(self, total_returns, income_yields, annual_fee, fraction=.5):
+    def grow(self, total_returns, income_yields, annual_fee, fraction=0.5):
         gross = np.power(1 + total_returns, fraction) * (1 - annual_fee) ** fraction
         income = self.values * np.asarray(income_yields)[:, None, :] * fraction
         self.values *= gross[:, None, :]

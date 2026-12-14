@@ -12,7 +12,7 @@ dependencies = []  # core library is stdlib-only
 [project.optional-dependencies]
 app = ["streamlit>=1.45,<2", "pandas>=2,<4"]
 retire = ["numpy>=2.0,<3"]
-dev = ["pytest>=7", "ruff>=0.14,<1", "build>=1,<2"]
+dev = ["pytest>=7", "ruff==0.17.7", "build>=1,<2", "jsbeautifier==2.0.3", "cssbeautifier==2.0.3"]
 
 [project.scripts]
 nestegg = "nestegg.cli:main"
@@ -27,3 +27,14 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Optional simulation dependencies are checked before importing model modules.
+"tests/test_retirement*.py" = ["E402"]
