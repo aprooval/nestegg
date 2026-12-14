@@ -1,6 +1,8 @@
 """Auditable historical calibration, aligned block resampling, and stress paths."""
 
 import csv
+import hashlib
+import json
 from functools import cache
 from pathlib import Path
 
@@ -11,6 +13,9 @@ DATA = Path(__file__).parent / "data"
 
 @cache
 def load_history():
+    metadata = json.loads((DATA / "history.json").read_text())
+    if hashlib.sha256((DATA / "history.csv").read_bytes()).hexdigest() != metadata["sha256"]:
+        raise ValueError("Historical calibration checksum does not match its metadata")
     with (DATA / "history.csv").open() as stream:
         rows = list(csv.DictReader(stream))
     years = np.array([int(r["year"]) for r in rows])

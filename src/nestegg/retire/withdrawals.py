@@ -22,7 +22,8 @@ class Withdrawal:
 
 def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, surcharge,
                     dividends, treasury_interest, realized_gains, ca_hsa_income, ca_hsa_gains,
-                    loss_carry, ca_loss_carry, age, year, index, weight):
+                    loss_carry, ca_loss_carry, age, year, index, weight,
+                    *, ordinary_before=0, benefit_cash=None):
     """RMD → qualified HSA → taxable → traditional → Roth → nonmedical HSA (65+).
 
     Capital-loss carryovers are positive amounts, independent by jurisdiction.
@@ -36,7 +37,7 @@ def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, 
     balances = ledger.values.sum(axis=2)
     gain_fraction = np.divide((ledger.values - ledger.basis).sum(axis=2), balances,
                               out=np.zeros_like(balances), where=balances > 0)
-    cash = rmd_paid + medical_paid + social_security
+    cash = rmd_paid + medical_paid + (social_security if benefit_cash is None else benefit_cash)
     maximum = balances[:, TAXABLE] + balances[:, TRADITIONAL] + balances[:, ROTH]
     if age >= 65:
         maximum += balances[:, HSA]
@@ -56,7 +57,7 @@ def fund_retirement(ledger: Ledger, spending, healthcare, rmd, social_security, 
         ca_allowed = np.maximum(ca_net, -3000)
         # Nonmedical HSA distributions after 65 are federally ordinary income;
         # CA taxes investment gains, not the distribution of already-taxed basis.
-        ordinary = rmd_paid + draws[:, TRADITIONAL] + draws[:, HSA]
+        ordinary = ordinary_before + rmd_paid + draws[:, TRADITIONAL] + draws[:, HSA]
         tax = liability(ordinary, fed_allowed, dividends, treasury_interest,
                         ca_hsa_income + ca_allowed - fed_allowed - draws[:, HSA],
                         social_security, age, year, index)
