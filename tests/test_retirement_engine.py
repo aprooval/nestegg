@@ -78,3 +78,19 @@ def test_invalid_draws_and_unsupported_birth_cohort_fail_at_boundary():
         simulate(Portfolio(), settings(), np.zeros((0,6,4)))
     with pytest.raises(ValueError, match="1960"):
         simulate(Portfolio(as_of="2000-12-31"), settings())
+
+
+def test_rmds_start_at75_even_if_retirement_is_later():
+    s = settings(retirement_age=80, horizon=85)
+    result = simulate(Portfolio(traditional=1_000_000), s, np.zeros((2,21,4)))
+    assert result.taxes[0, 74-s.current_age] == 0
+    assert result.taxes[0, 75-s.current_age] > 0
+
+
+def test_claimed_social_security_while_working_is_reinvested_and_taxed():
+    s = settings(retirement_age=68, social_security=20_000, social_security_age=65)
+    draws = np.zeros((2, 6, 4))
+    with_benefits = simulate(Portfolio(roth=1_000_000), s, draws)
+    without = simulate(Portfolio(roth=1_000_000), replace(s,social_security=0), draws)
+    assert with_benefits.wealth[0, 2]-without.wealth[0, 2] == pytest.approx(20_000)
+    assert with_benefits.taxes[0, 1] > without.taxes[0, 1]
