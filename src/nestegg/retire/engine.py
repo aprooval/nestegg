@@ -135,20 +135,24 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
         retirement = age >= s.retirement_age
         ordinary = zero.copy()
         nonmedical = zero.copy()
-        benefits = zero.copy()
+        benefits = np.full(n, s.social_security if age >= s.social_security_age else 0) * mid_price
         if not retirement:
+            # Pooled traditional assets include IRAs: do not assume a working-plan
+            # exception from RMDs. Reinvest distributions and benefits while working.
+            rmd_paid, _ = ledger.sell(TRADITIONAL, required_distribution(previous_traditional, age))
+            ledger.buy(TAXABLE, rmd_paid + benefits, weight)
             trad, roth, hsa, deduction, salary = contributions(s, age, year, mid_price, prior_salary)
             ledger.buy(TRADITIONAL, trad, weight)
             ledger.buy(ROTH, roth, weight)
             ledger.buy(HSA, hsa, weight)
             ledger.buy(TAXABLE, np.full(n, 12*s.monthly_taxable) * mid_price, weight)
-            ordinary = salary - deduction - np.maximum(0, hsa - s.employer_hsa * mid_price)
+            employment_income = salary - deduction - np.maximum(0, hsa - s.employer_hsa * mid_price)
+            ordinary = employment_income + rmd_paid
             prior_salary = salary
         else:
             healthcare_real = s.healthcare * (1+s.healthcare_real_growth)**(age-s.retirement_age)
             health_extra = healthcare_real - s.healthcare
             major = sum(e.amount for e in s.expenses if e.age <= age < e.age + e.years)
-            benefits = np.full(n, s.social_security if age >= s.social_security_age else 0) * mid_price
             base = s.annual_spending
             if age == s.retirement_age:
                 initial_rate = np.divide(np.maximum(0, base*mid_price-benefits), ledger.total, out=np.full(n, np.inf), where=ledger.total>0)
@@ -192,8 +196,8 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
             fed_allowed, ca_allowed = np.maximum(fed_net, -3000), np.maximum(ca_net, -3000)
             hsa_addback = hsa  # Federal employee + employer contribution exclusion; no CA exclusion.
             tax = liability(ordinary, fed_allowed, dividends, treasury,
-                            hsa_dividends+hsa_addback+ca_allowed-fed_allowed, zero, age, year, price)
-            base_tax = liability(ordinary, zero, zero, zero, hsa_addback, zero, age, year, price)
+                            hsa_dividends+hsa_addback+ca_allowed-fed_allowed, benefits, age, year, price)
+            base_tax = liability(employment_income, zero, zero, zero, hsa_addback, zero, age, year, price)
             taxes[:, t] = (tax.total-base_tax.total) / mid_price
             magi[:, t] = tax.magi
             loss_carry, ca_loss_carry = np.maximum(0, -fed_net-3000), np.maximum(0, -ca_net-3000)

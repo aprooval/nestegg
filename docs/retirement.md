@@ -75,6 +75,10 @@ fixed $3,000 deduction. No tax-loss harvesting strategy is assumed.
 
 For the modeled born-1960-or-later cohort, RMDs start at 75 using the IRS Uniform
 Lifetime Table and the prior year-end traditional balance; no first-year deferral.
+The pooled model assumes no still-working-plan RMD exception. If work continues
+past RMD age, required distributions are reinvested into taxable assets and their
+incremental tax is funded from working cashflow. Claimed Social Security while
+working is treated the same way: reinvested, with incremental taxes reported.
 Retirement funding uses RMDs, qualified HSA spending, taxable assets, traditional
 assets, Roth, then nonmedical HSA distributions at 65+. Roth withdrawals are assumed
 qualified. Nonmedical HSA distributions at 65+ are federally ordinary income.
