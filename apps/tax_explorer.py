@@ -11,6 +11,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from nestegg.disclaimer import FINANCIAL_DISCLAIMER  # noqa: E402
 from nestegg.tax import SalePlan, estimate, load_profile, sweep  # noqa: E402
 from nestegg.tax.lots import LOT_METHODS  # noqa: E402
 
@@ -18,6 +19,7 @@ PROFILES = Path(__file__).resolve().parents[1] / "profiles"
 
 st.set_page_config(page_title="RSU Sale Tax Explorer", layout="wide")
 st.title("RSU sale tax explorer")
+st.caption(FINANCIAL_DISCLAIMER)
 
 paths = sorted(PROFILES.glob("*.toml"))
 choice = st.sidebar.selectbox("Profile", paths, format_func=lambda p: p.name)

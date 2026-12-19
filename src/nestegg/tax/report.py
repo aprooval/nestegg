@@ -1,6 +1,7 @@
 """Plain-text renderings of tax estimates (used by the CLI)."""
 
 from nestegg.core.fmt import money, pct, table
+from nestegg.disclaimer import FINANCIAL_DISCLAIMER
 from nestegg.tax.engine import SweepRow, TaxEstimate
 
 
@@ -47,36 +48,61 @@ def breakdown(base: TaxEstimate, scen: TaxEstimate | None = None) -> str:
         f"CA {pct(last.california.marginal_rate)}. Deduction: federal {last.federal.deduction_method}, "
         f"CA {last.california.deduction_method}."
     )
-    out += f"\nPayroll (not affected by a sale): SS {money(last.fica['social_security'])}, " \
-           f"Medicare {money(last.fica['medicare'])}, CA SDI {money(last.california.sdi)}."
+    out += (
+        f"\nPayroll (not affected by a sale): SS {money(last.fica['social_security'])}, "
+        f"Medicare {money(last.fica['medicare'])}, CA SDI {money(last.california.sdi)}."
+    )
     if scen and scen.sale:
         out += "\n\nLots sold:\n" + table(
             ["acquired", "shares", "basis/sh", "gain", "term"],
             [
-                [str(s.lot.acquired), f"{s.shares:g}", f"{s.lot.basis_per_share:,.2f}", money(s.gain), "LT" if s.long_term else "ST"]
+                [
+                    str(s.lot.acquired),
+                    f"{s.shares:g}",
+                    f"{s.lot.basis_per_share:,.2f}",
+                    money(s.gain),
+                    "LT" if s.long_term else "ST",
+                ]
                 for s in scen.sale.sales
             ],
         )
-    return out
+    return out + "\n\n" + FINANCIAL_DISCLAIMER
 
 
 def sweep_table(rows: list[SweepRow]) -> str:
     out = []
     for r in rows:
         rate = r.incremental_tax / r.gain if r.gain > 0 else 0.0
-        out.append([
-            f"{r.shares:g}",
-            money(r.proceeds),
-            money(r.gain),
-            money(r.incremental_federal),
-            money(r.incremental_ca),
-            money(r.estimate.federal.amt),
-            money(r.estimate.california.amt),
-            money(r.incremental_tax),
-            pct(rate) if r.gain > 0 else "-",
-            money(r.net_proceeds),
-        ])
-    return table(
-        ["shares", "proceeds", "gain", "+fed tax", "+CA tax", "fed AMT", "CA AMT", "+total tax", "tax/gain", "net cash"],
-        out,
+        out.append(
+            [
+                f"{r.shares:g}",
+                money(r.proceeds),
+                money(r.gain),
+                money(r.incremental_federal),
+                money(r.incremental_ca),
+                money(r.estimate.federal.amt),
+                money(r.estimate.california.amt),
+                money(r.incremental_tax),
+                pct(rate) if r.gain > 0 else "-",
+                money(r.net_proceeds),
+            ]
+        )
+    return (
+        table(
+            [
+                "shares",
+                "proceeds",
+                "gain",
+                "+fed tax",
+                "+CA tax",
+                "fed AMT",
+                "CA AMT",
+                "+total tax",
+                "tax/gain",
+                "net cash",
+            ],
+            out,
+        )
+        + "\n\n"
+        + FINANCIAL_DISCLAIMER
     )

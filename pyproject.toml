@@ -7,6 +7,7 @@ name = "nestegg"
 version = "0.2.1"
 description = "Private personal finance models, dashboards, and retirement projections."
 requires-python = ">=3.11"
+license = {file = "LICENSE"}
 dependencies = []  # core library is stdlib-only
 
 [project.optional-dependencies]
