@@ -30,7 +30,15 @@ def test_retirement_tax_matches_existing_engine_for_shared_rules(income, gain, d
     )
     expected = estimate(p)
     actual = liability(
-        np.array([income]), np.array([gain]), np.array([dividend]), 0, 0, 0, 60, 2026, 1
+        ordinary=np.array([income]),
+        gains=np.array([gain]),
+        qualified_dividends=np.array([dividend]),
+        treasury_interest=0,
+        ca_hsa_income=0,
+        social_security=0,
+        age=60,
+        year=2026,
+        index=1,
     )
     assert actual.federal[0] == pytest.approx(expected.federal.income_tax, abs=0.01)
     assert actual.california[0] == pytest.approx(expected.california.income_tax, abs=0.01)
@@ -59,8 +67,28 @@ def test_rebalancing_realizes_only_sold_gains_and_conserves_assets():
 
 
 def test_hsa_ca_earnings_taxed_while_qualified_federal_distribution_is_exempt():
-    baseline = liability(np.array([50_000.0]), 0, 0, 0, 0, 0, 65, 2027, 1)
-    earnings = liability(np.array([50_000.0]), 0, 0, 0, 1000, 0, 65, 2027, 1)
+    baseline = liability(
+        ordinary=np.array([50_000.0]),
+        gains=0,
+        qualified_dividends=0,
+        treasury_interest=0,
+        ca_hsa_income=0,
+        social_security=0,
+        age=65,
+        year=2027,
+        index=1,
+    )
+    earnings = liability(
+        ordinary=np.array([50_000.0]),
+        gains=0,
+        qualified_dividends=0,
+        treasury_interest=0,
+        ca_hsa_income=1000,
+        social_security=0,
+        age=65,
+        year=2027,
+        index=1,
+    )
     assert earnings.federal[0] == baseline.federal[0]
     assert earnings.california[0] > baseline.california[0]
 
@@ -68,7 +96,17 @@ def test_hsa_ca_earnings_taxed_while_qualified_federal_distribution_is_exempt():
 def test_social_security_and_fixed_niit_threshold():
     assert taxable_social_security(0, 20_000) == 0
     assert taxable_social_security(100_000, 20_000) == 17_000
-    taxes = liability(np.array([300_000.0]), 0, 0, 0, 0, 20_000, 70, 2050, 2)
+    taxes = liability(
+        ordinary=np.array([300_000.0]),
+        gains=0,
+        qualified_dividends=0,
+        treasury_interest=0,
+        ca_hsa_income=0,
+        social_security=20_000,
+        age=70,
+        year=2050,
+        index=2,
+    )
     assert taxes.magi[0] == 317_000
 
 
@@ -99,22 +137,22 @@ def funding(ledger, spending, medical=0, rmd=0, age=65):
     z = np.zeros(ledger.values.shape[0])
     return fund_retirement(
         ledger,
-        np.full_like(z, spending),
-        np.full_like(z, medical),
-        np.full_like(z, rmd),
-        z,
-        z,
-        z,
-        z,
-        z,
-        z,
-        z,
-        z,
-        z,
-        age,
-        2027,
-        np.ones_like(z),
-        0.5,
+        spending=np.full_like(z, spending),
+        healthcare=np.full_like(z, medical),
+        rmd=np.full_like(z, rmd),
+        social_security=z,
+        surcharge=z,
+        dividends=z,
+        treasury_interest=z,
+        realized_gains=z,
+        ca_hsa_income=z,
+        ca_hsa_gains=z,
+        loss_carry=z,
+        ca_loss_carry=z,
+        age=age,
+        year=2027,
+        index=np.ones_like(z),
+        weight=0.5,
     )
 
 
@@ -146,3 +184,10 @@ def test_exhausted_portfolio_reports_actual_shortfall():
     funded = funding(ledger, 100_000)
     assert funded.delivered[0] == pytest.approx(100)
     assert ledger.total[0] == pytest.approx(0, abs=0.001)
+
+
+def test_financial_array_arguments_cannot_be_passed_positionally():
+    with pytest.raises(TypeError, match="positional"):
+        liability(100_000, 0, 0, 0, 0, 0, 65, 2027, 1)
+    with pytest.raises(TypeError, match="positional"):
+        fund_retirement(None, 100_000)
