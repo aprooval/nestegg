@@ -120,3 +120,56 @@ def test_streamlit_requires_salary_and_runs_then_exports(tmp_path, monkeypatch):
     assert not at.error
     assert at.session_state["retirement_result"]["scenario"]["salary"] == 100_000
     assert at.session_state["retirement_result"]["cases"][0]["paths"] == 1000
+
+
+@pytest.mark.parametrize("error_type", [ValueError, KeyError, TypeError])
+def test_internal_calculation_errors_surface_without_publishing_results(
+    tmp_path, monkeypatch, error_type
+):
+    AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
+    import nestegg.retire.app as app_module
+
+    profiles = tmp_path / "profiles"
+    profiles.mkdir()
+    (profiles / "dashboard_snapshot.json").write_text(json.dumps(fixture()))
+    monkeypatch.chdir(tmp_path)
+
+    def broken_calculation(*args, **kwargs):
+        raise error_type("internal calculation failure")
+
+    monkeypatch.setattr(app_module, "analyze", broken_calculation)
+    app = Path(__file__).resolve().parents[1] / "apps/retirement_explorer.py"
+    at = AppTest.from_file(str(app)).run()
+    next(n for n in at.number_input if n.label == "Match-eligible gross salary").set_value(
+        100_000.0
+    )
+    next(b for b in at.button if b.label == "Run projections").click().run()
+    assert at.exception
+    assert "internal calculation failure" in at.exception[0].message
+    assert not at.error
+    assert "retirement_result" not in at.session_state
+
+
+def test_invalid_plan_inputs_are_explained_before_calculation(tmp_path, monkeypatch):
+    AppTest = pytest.importorskip("streamlit.testing.v1").AppTest
+    import nestegg.retire.app as app_module
+
+    profiles = tmp_path / "profiles"
+    profiles.mkdir()
+    (profiles / "dashboard_snapshot.json").write_text(json.dumps(fixture()))
+    monkeypatch.chdir(tmp_path)
+
+    def unexpected_calculation(*args, **kwargs):
+        pytest.fail("An invalid scenario reached the financial engine")
+
+    monkeypatch.setattr(app_module, "analyze", unexpected_calculation)
+    app = Path(__file__).resolve().parents[1] / "apps/retirement_explorer.py"
+    at = AppTest.from_file(str(app)).run()
+    next(n for n in at.number_input if n.label == "Match-eligible gross salary").set_value(
+        100_000.0
+    )
+    next(n for n in at.number_input if n.label == "Current age").set_value(79)
+    next(b for b in at.button if b.label == "Run projections").click().run()
+    assert not at.exception
+    assert any("Invalid plan inputs" in error.value for error in at.error)
+    assert "retirement_result" not in at.session_state

@@ -8,11 +8,11 @@ No browser, browser driver, or third-party Python package is downloaded.
 import argparse
 import base64
 import json
-from pathlib import Path
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 
 def main():
