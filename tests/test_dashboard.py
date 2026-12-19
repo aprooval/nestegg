@@ -1,9 +1,10 @@
-from datetime import date
 import json
+from datetime import date
 
 import pytest
 
-from nestegg.dashboard.model import build_dashboard, classify, project, unwrap
+from nestegg.accounts import classify, unwrap
+from nestegg.dashboard.model import build_dashboard, project
 from nestegg.dashboard.report import render_dashboard, write_dashboard
 
 
@@ -95,6 +96,7 @@ def test_monarch_student_details_are_reconciled_and_quote_is_labeled():
     assert loan["projection"]["status"] == "projected"
     assert "planning assumption" in loan["payment_source"]
     raw["accounts"]["accounts"][0]["balance"] = -1200
+    raw["accounts"]["total_liabilities_balance"] = raw["accounts"]["total_balance"] = -1200
     with pytest.raises(ValueError, match="reconcile"):
         build_dashboard(raw)
 

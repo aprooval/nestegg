@@ -1,11 +1,9 @@
 """Monarch adapter. No balance constants or credentials in scenario profiles."""
 
-import json
-from copy import deepcopy
 from dataclasses import dataclass, field
 
+from nestegg.accounts import account_metadata, normalize_accounts, number, unwrap
 from nestegg.core.validation import finite_number
-from nestegg.dashboard.model import build_dashboard, number, unwrap
 
 
 @dataclass(frozen=True)
@@ -43,22 +41,7 @@ def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio
     Classification policy is shared. Simulation alternatives never write to Monarch
     or modify the caller's snapshot/configuration.
     """
-    snapshot = deepcopy(snapshot)
-    config = deepcopy(config) if config is not None else {}
-    raw = unwrap(snapshot["accounts"])
-    requested = set(unresolved_accounts)
-    available = {str(a["id"]) for a in raw["accounts"]}
-    if requested - available:
-        raise ValueError("Unresolved account selection contains unknown account IDs")
-    for account in raw["accounts"]:
-        if str(account["id"]) in requested:
-            # The user deliberately discards the stale split for this simulation.
-            account["notes"] = ""
-            config.setdefault("accounts", {}).setdefault(str(account["id"]), {})["category"] = (
-                "unclassified"
-            )
-    snapshot["accounts"] = raw
-    dashboard = build_dashboard(snapshot, config)
+    accounts = normalize_accounts(snapshot, config, unresolved_accounts)
     totals = dict(
         taxable=0.0, traditional=0.0, roth=0.0, hsa=0.0, unresolved=0.0, cash_excluded=0.0
     )
@@ -70,14 +53,10 @@ def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio
         "after_tax": "taxable",
         "unclassified": "unresolved",
     }
-    raw_by_id = {str(a["id"]): a for a in raw["accounts"]}
-    for account in dashboard["accounts"]:
+    for account in accounts["accounts"]:
         if account["balance"] < 0:
             continue
-        source = raw_by_id[account["id"]]
-        description = " ".join(str(source.get(k, "")) for k in ("name", "type", "subtype")).lower()
-        is_hsa = "hsa" in description or "health savings" in description
-        if "529" in description:
+        if account["purpose"] == "education":
             raise ValueError(
                 "529 assets cannot fund general retirement spending; explicitly exclude them first"
             )
@@ -85,7 +64,7 @@ def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio
             {"category": account["category"], "amount": account["balance"]}
         ]
         for allocation in allocations:
-            bucket = "hsa" if is_hsa else mapping[allocation["category"]]
+            bucket = "hsa" if account["purpose"] == "hsa" else mapping[allocation["category"]]
             totals[bucket] += allocation["amount"]
             sources.append(
                 {
@@ -97,13 +76,13 @@ def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio
                 }
             )
     visible = sum(totals.values())
-    if abs(visible - dashboard["totals"]["assets"]) > 0.01:
+    if abs(visible - accounts["totals"]["assets"]) > 0.01:
         raise ValueError(
             "Monarch asset coverage does not reconcile; refresh the snapshot before projecting"
         )
     return Portfolio(
         **totals,
-        liabilities=dashboard["totals"]["liabilities"],
+        liabilities=accounts["totals"]["liabilities"],
         as_of=snapshot["as_of"],
         sources=tuple(sources),
     )
@@ -115,7 +94,7 @@ def stale_splits(snapshot):
     for account in unwrap(snapshot["accounts"])["accounts"]:
         notes = account.get("notes") or ""
         if "nestegg.account.v1" in notes:
-            metadata = json.loads(notes[notes.index("{") :])
+            metadata = account_metadata(account)
             allocations = metadata.get("asset_allocations", [])
             if (
                 allocations

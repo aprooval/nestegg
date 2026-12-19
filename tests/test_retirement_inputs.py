@@ -112,3 +112,36 @@ def test_aligned_blocks_are_reproducible_complete_and_contiguous():
     assert years[0] == 1928 and years[-1] >= 2024
     assert history[:, 0].min() < -0.40 and history[:, 0].max() > 0.45
     assert diagnostics()["stock_loss_20_frequency"] > 0
+
+
+def test_retirement_import_needs_no_dashboard_history_or_loan_projection():
+    data = fixture()
+    del data["history"]
+    data["accounts"]["accounts"].append(
+        {
+            "id": "loan",
+            "name": "Loan",
+            "type": "Student Loan",
+            "balance": -100,
+            "notes": '{"schema":"nestegg.student_loans.v1","loans":[]}',
+        }
+    )
+    data["accounts"]["total_liabilities_balance"] = -100
+    data["accounts"]["total_balance"] -= 100
+    portfolio = import_portfolio(data)
+    assert portfolio.invested == 900
+    assert portfolio.liabilities == 100
+
+
+def test_portfolio_import_does_not_import_dashboard_modules():
+    import subprocess
+    import sys
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; from nestegg.retire.inputs import import_portfolio; assert not any(n.startswith('nestegg.dashboard') for n in sys.modules)",
+        ],
+        check=True,
+    )

@@ -89,6 +89,7 @@ See [retirement methodology, limitations, and verification](docs/retirement.md).
 ## Architecture
 ```
 src/nestegg/
+  accounts.py      shared Monarch balances, classification, and reconciliation
   core/            shared primitives: FilingStatus, BracketSchedule, formatting
   tax/
     data/          <jurisdiction>_<year>.toml: every rate/threshold, each with its .gov source
