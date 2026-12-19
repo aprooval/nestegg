@@ -3,16 +3,30 @@
 import json
 from pathlib import Path
 
-from .model import build_dashboard, load_snapshot
+from nestegg.accounts import load_snapshot
+
+from .model import build_dashboard
 
 
 def render_dashboard(data):
     root = Path(__file__).parent
     template = (root / "template.html").read_text()
-    script = (root / "dashboard.js").read_text().replace("/*__LOAN_CHARTS__*/", (root / "loan_charts.js").read_text())
-    payload = json.dumps(data, allow_nan=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-    return template.replace("/*__STYLES__*/", (root / "style.css").read_text()).replace(
-        "/*__SCRIPT__*/", script).replace("__DASHBOARD_DATA__", payload)
+    script = (
+        (root / "dashboard.js")
+        .read_text()
+        .replace("/*__LOAN_CHARTS__*/", (root / "loan_charts.js").read_text())
+    )
+    payload = (
+        json.dumps(data, allow_nan=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+    return (
+        template.replace("/*__STYLES__*/", (root / "style.css").read_text())
+        .replace("/*__SCRIPT__*/", script)
+        .replace("__DASHBOARD_DATA__", payload)
+    )
 
 
 def write_dashboard(snapshot_path, output_path, config_path=None):
@@ -30,7 +44,9 @@ def write_dashboard(snapshot_path, output_path, config_path=None):
 def register(groups):
     p = groups.add_parser("dashboard", help="build a private interactive HTML financial dashboard")
     p.add_argument("--snapshot", required=True, help="Monarch MCP accounts/history snapshot JSON")
-    p.add_argument("--output", default="profiles/dashboard.html", help="standalone HTML destination")
+    p.add_argument(
+        "--output", default="profiles/dashboard.html", help="standalone HTML destination"
+    )
     p.add_argument("--config", help="optional account classification / loan assumption JSON")
 
     def run(args):
@@ -39,4 +55,5 @@ def register(groups):
         except (ValueError, KeyError, OSError) as exc:
             p.error(str(exc))
         print(f"Dashboard written to {result.resolve()}")
+
     p.set_defaults(func=run)
