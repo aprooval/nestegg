@@ -17,9 +17,12 @@ independently and consult a qualified professional before making financial
 decisions. See [DISCLAIMER.md](DISCLAIMER.md).
 
 ## Setup
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) (CI uses
+version 0.14.0), then run these commands from the checkout:
+
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev,app,retire]"
+uv sync --locked --all-extras --python 3.11
 cp profiles/example_2026.toml profiles/me_2026.toml   # git-ignored; put your real numbers here
 ```
 
@@ -28,6 +31,17 @@ even when launched from another directory. Set `NESTEGG_PROFILES_DIR` to an abso
 directory path to use a different location. An installed copy outside a checkout
 defaults to `~/.nestegg/profiles`. Explicit CLI paths remain relative to the working
 directory; classification settings default to the snapshot's sibling file.
+
+`uv.lock` pins direct and transitive dependencies, including platform/Python-specific
+versions and distribution hashes. The sync command creates `.venv`, installs the
+project in editable mode, and fails if the lock is stale. Python 3.11 and 3.13 are
+tested in CI. Setup downloads dependencies; calculations and reports work offline.
+For an app-only environment, use `uv sync --locked --extra app --extra retire`.
+
+To update dependencies intentionally, run `uv lock --upgrade`, then
+`uv sync --locked --all-extras` and the verification checks below. Commit
+`pyproject.toml` and `uv.lock` together when changing dependency requirements.
+The build backend is pinned separately in `pyproject.toml`.
 
 The example profile documents the inputs. Tax profiles require `tax_year` and
 `filing_status`; omitted optional income, deduction, and payment fields use the
