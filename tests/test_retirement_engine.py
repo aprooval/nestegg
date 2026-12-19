@@ -109,3 +109,42 @@ def test_claimed_social_security_while_working_is_reinvested_and_taxed():
     without = simulate(Portfolio(roth=1_000_000), replace(s, social_security=0), draws)
     assert with_benefits.wealth[0, 2] - without.wealth[0, 2] == pytest.approx(20_000)
     assert with_benefits.taxes[0, 1] > without.taxes[0, 1]
+
+
+def test_deterministic_budgets_share_storage_across_paths():
+    result = simulate(Portfolio(roth=100_000), settings(paths=32))
+    assert result.desired.shape == result.spending.shape
+    assert result.essential.shape == result.spending.shape
+    assert result.desired.strides[0] == result.essential.strides[0] == 0
+
+
+def test_medicare_uses_exactly_two_year_old_magi_after_buffer_wraps(monkeypatch):
+    import nestegg.retire.engine as engine
+    import nestegg.retire.withdrawals as withdrawals
+
+    original_tax = engine.liability
+    original_surcharge = engine.medicare_surcharge
+    magi, lookbacks = {}, []
+
+    def record_tax(*args, **kwargs):
+        tax = original_tax(*args, **kwargs)
+        magi[args[7]] = tax.magi.copy()
+        return tax
+
+    def record_working_tax(*args, **kwargs):
+        tax = original_tax(*args, **kwargs)
+        magi.setdefault(args[7], tax.magi.copy())
+        return tax
+
+    def record_surcharge(income, index):
+        lookbacks.append(income.copy())
+        return original_surcharge(income, index)
+
+    monkeypatch.setattr(engine, "liability", record_working_tax)
+    monkeypatch.setattr(withdrawals, "liability", record_tax)
+    monkeypatch.setattr(engine, "medicare_surcharge", record_surcharge)
+    s = settings(paths=3)
+    simulate(Portfolio(taxable=1_000_000), s)
+    for year, lookback in zip(range(2028, 2033), lookbacks, strict=True):
+        expected = np.full(3, s.salary) if year == 2028 else magi[year - 2]
+        np.testing.assert_array_equal(lookback, expected)

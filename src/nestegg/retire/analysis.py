@@ -88,8 +88,11 @@ def analyze(portfolio, scenario: Scenario, progress=None, comparisons=True):
                     year,
                 )
             )
-    cases, cached_cases, draw_cache = [], {}, {}
-    for index, (key, label, settings, group, stress) in enumerate(jobs):
+    cases, cached_cases = [None] * len(jobs), {}
+    matched_draws, current_block = None, None
+    # Process equal block lengths together, retaining one matched draw matrix.
+    ordered = sorted(enumerate(jobs), key=lambda job: job[1][2].block_years)
+    for completed, (index, (key, label, settings, group, stress)) in enumerate(ordered, 1):
         signature = json.dumps(settings.to_dict(), sort_keys=True) + str(stress)
         if signature not in cached_cases:
             periods = settings.horizon - settings.current_age
@@ -98,17 +101,19 @@ def analyze(portfolio, scenario: Scenario, progress=None, comparisons=True):
                     periods, settings.retirement_age - settings.current_age, stress
                 )
             else:
-                if settings.block_years not in draw_cache:
-                    draw_cache[settings.block_years] = sample_history(
+                if settings.block_years != current_block:
+                    draws = matched_draws = None
+                    matched_draws = sample_history(
                         settings.paths, periods, settings.seed, settings.block_years
                     )
-                draws = draw_cache[settings.block_years]
+                    current_block = settings.block_years
+                draws = matched_draws
             cached_cases[signature] = _compact(
                 simulate(portfolio, settings, draws), settings, stress is not None
             )
-        cases.append(dict(cached_cases[signature], id=key, label=label, group=group))
+        cases[index] = dict(cached_cases[signature], id=key, label=label, group=group)
         if progress:
-            progress(index + 1, len(jobs), label)
+            progress(completed, len(jobs), label)
     calibration = json.loads((DATA / "history.json").read_text())
     request = {
         "portfolio": asdict(portfolio),

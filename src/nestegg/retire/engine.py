@@ -141,13 +141,12 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
             "Draws must have shape [paths, years, stock/bond/cash/inflation], finite and > -100%"
         )
     n = draws.shape[0]
-    if n > 50_000:
-        raise ValueError("At most 50,000 paths are supported per run")
     ledger = Ledger.start(portfolio, s, stock_weight(s.current_age, s.retirement_age), n)
     wealth = np.zeros((n, periods + 1))
     wealth[:, 0] = ledger.total
-    spending, desired, essential, taxes, cuts = (np.zeros((n, periods)) for _ in range(5))
-    magi = np.zeros((n, periods))
+    spending, taxes, cuts = (np.zeros((n, periods)) for _ in range(3))
+    desired, essential = np.zeros(periods), np.zeros(periods)
+    magi = np.zeros((n, 2))
     price = np.ones(n)
     loss_carry, ca_loss_carry = np.zeros(n), np.zeros(n)
     first_failure = np.full(n, s.horizon)
@@ -211,9 +210,9 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
                     where=ledger.total > 0,
                 )
                 discretion = guardrail(discretion, rate, initial_rate)
-            desired[:, t] = base + health_extra + major
-            essential[:, t] = base * s.essential_fraction + health_extra + major
-            budget = (essential[:, t] + base * (1 - s.essential_fraction) * discretion) * mid_price
+            desired[t] = base + health_extra + major
+            essential[t] = base * s.essential_fraction + health_extra + major
+            budget = (essential[t] + base * (1 - s.essential_fraction) * discretion) * mid_price
             paid, ordinary, gained, hsa_gain, nonmedical = _spend(
                 ledger,
                 budget,
@@ -233,7 +232,7 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
         treasury = income[:, TAXABLE, 1]
         hsa_dividends = income[:, HSA, 0]  # Treasury interest exempt in CA.
         if retirement:
-            lookback = magi[:, t - 2] if t >= 2 else np.full(n, s.salary)
+            lookback = magi[:, t % 2] if t >= 2 else np.full(n, s.salary)
             surcharge = medicare_surcharge(lookback, price) if age >= 65 else zero
             settlement = fund_retirement(
                 ledger,
@@ -259,9 +258,9 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
             loss_carry, ca_loss_carry = settlement.loss_carry, settlement.ca_loss_carry
             spending[:, t] = np.maximum(0, paid - settlement.unpaid_tax) / mid_price
             taxes[:, t] = settlement.taxes / mid_price
-            magi[:, t] = settlement.magi
+            magi[:, t % 2] = settlement.magi
             unmet = spending[:, t] + 0.01 < budget / mid_price
-            essential_unmet = spending[:, t] + 0.01 < essential[:, t]
+            essential_unmet = spending[:, t] + 0.01 < essential[t]
             first_failure = np.where(unmet & (first_failure == s.horizon), age, first_failure)
             essential_failure = np.where(
                 essential_unmet & (essential_failure == s.horizon), age, essential_failure
@@ -288,7 +287,7 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
                 employment_income, zero, zero, zero, hsa_addback, zero, age, year, price
             )
             taxes[:, t] = (tax.total - base_tax.total) / mid_price
-            magi[:, t] = tax.magi
+            magi[:, t % 2] = tax.magi
             loss_carry, ca_loss_carry = (
                 np.maximum(0, -fed_net - 3000),
                 np.maximum(0, -ca_net - 3000),
@@ -300,8 +299,8 @@ def simulate(portfolio: Portfolio, scenario: Scenario, draws=None) -> Simulation
         np.arange(s.current_age, s.horizon + 1),
         wealth,
         spending,
-        desired,
-        essential,
+        np.broadcast_to(desired, (n, periods)),
+        np.broadcast_to(essential, (n, periods)),
         taxes,
         cuts,
         first_failure,
