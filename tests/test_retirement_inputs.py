@@ -145,3 +145,100 @@ def test_portfolio_import_does_not_import_dashboard_modules():
         ],
         check=True,
     )
+
+
+def test_dashboard_settings_roundtrip_into_retirement_without_browser_state():
+    from nestegg.accounts import classification_config
+    from nestegg.dashboard.model import build_dashboard
+
+    data = fixture()
+    config = {"accounts": {"plan": {"category": "tax_deferred"}}}
+    saved = deepcopy(config)
+    dashboard = build_dashboard(data, config)
+    exported = json.loads(json.dumps(dashboard["config"]))
+    assert exported == classification_config(config)
+    assert config == saved
+    assert import_portfolio(data, exported).traditional == 700
+    assert dashboard["accounts"][-1]["category"] == "tax_deferred"
+    assert len(dashboard["accounts"][-1]["default_allocations"]) == 2
+    del exported["accounts"]["plan"]["category"]
+    assert import_portfolio(data, exported).roth == 400
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"acounts": {}},
+        {"schema": "unknown"},
+        {"accounts": {"plan": {"category": "typo"}}},
+        {"accounts": {"plan": {"balance": 100}}},
+        {"classification_rules": [{"match": {}, "category": "cash"}]},
+        {"classification_rules": [{"match": {"naem_pattern": "x"}, "category": "cash"}]},
+    ],
+)
+def test_malformed_classification_settings_fail_even_for_unmatched_accounts(config):
+    with pytest.raises(ValueError):
+        import_portfolio(fixture(), config)
+
+
+@pytest.mark.parametrize("with_rule,restored_roth", [(False, 400), (True, 700)])
+def test_dashboard_javascript_exports_settings_accepted_by_retirement(
+    tmp_path, with_rule, restored_roth
+):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    from nestegg.dashboard.model import build_dashboard
+
+    if shutil.which("osascript") is None:
+        pytest.skip("JavaScriptCore smoke check requires macOS osascript; no browser needed")
+    root = Path(__file__).resolve().parents[1]
+    assets = root / "src/nestegg/dashboard"
+    data_path, script_path = tmp_path / "data.json", tmp_path / "dashboard.js"
+    config = {
+        "classification_rules": [{"match": {"name_pattern": "Mixed"}, "category": "tax_free"}]
+    }
+    if not with_rule:
+        config = {}
+    data_path.write_text(json.dumps(build_dashboard(fixture(), config)))
+    script_path.write_text(
+        (assets / "dashboard.js")
+        .read_text()
+        .replace("/*__LOAN_CHARTS__*/", (assets / "loan_charts.js").read_text())
+    )
+    output = subprocess.run(
+        [
+            "osascript",
+            "-l",
+            "JavaScript",
+            str(root / "tests/dashboard_classifications.js"),
+            str(data_path),
+            str(script_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    settings, data_export, restored = json.loads(output.stdout)
+    assert import_portfolio(fixture(), settings).traditional == 700
+    assert data_export["config"] == settings
+    assert import_portfolio(fixture(), restored).roth == restored_roth
+    assert data_export["accounts"][-1]["category"] == "tax_deferred"
+
+
+def test_rule_precedence_is_preserved_when_account_override_is_removed():
+    from nestegg.dashboard.model import build_dashboard
+
+    config = {
+        "classification_rules": [{"match": {"name_pattern": "Mixed"}, "category": "tax_free"}],
+        "accounts": {"plan": {"category": "tax_deferred"}},
+    }
+    data = build_dashboard(fixture(), config)
+    account = data["accounts"][-1]
+    assert account["default_category"] == "tax_free"
+    assert account["default_allocations"] == []
+    assert account["category"] == "tax_deferred"
+    del config["accounts"]["plan"]["category"]
+    assert import_portfolio(fixture(), config).roth == 700
