@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from nestegg.accounts import load_snapshot
+from nestegg.disclaimer import FINANCIAL_DISCLAIMER
 
 from .model import build_dashboard
 
@@ -23,7 +24,8 @@ def render_dashboard(data):
         .replace("&", "\\u0026")
     )
     return (
-        template.replace("/*__STYLES__*/", (root / "style.css").read_text())
+        template.replace("__FINANCIAL_DISCLAIMER__", FINANCIAL_DISCLAIMER)
+        .replace("/*__STYLES__*/", (root / "style.css").read_text())
         .replace("/*__SCRIPT__*/", script)
         .replace("__DASHBOARD_DATA__", payload)
     )

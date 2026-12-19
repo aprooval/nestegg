@@ -7,6 +7,15 @@ for net worth, asset tax categories, liabilities, and loan repayment timelines.
 The tax module estimates **federal and California income tax, including AMT**, for
 a W-2 employee with RSUs.
 
+## License and financial disclaimer
+
+NestEgg is proprietary. All rights reserved; see [LICENSE](LICENSE).
+
+**Not financial, investment, or tax advice.** Calculations and projections are
+estimates for informational and educational purposes. Verify inputs and results
+independently and consult a qualified professional before making financial
+decisions. See [DISCLAIMER.md](DISCLAIMER.md).
+
 ## Setup
 ```sh
 python3 -m venv .venv

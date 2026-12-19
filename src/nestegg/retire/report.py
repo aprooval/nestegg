@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from nestegg.disclaimer import FINANCIAL_DISCLAIMER
+
 
 def render_report(data):
     root = Path(__file__).parent
@@ -20,6 +22,7 @@ def render_report(data):
     return (
         (root / "template.html")
         .read_text()
+        .replace("__FINANCIAL_DISCLAIMER__", FINANCIAL_DISCLAIMER)
         .replace("__SCRIPT_HASH__", script_hash)
         .replace("/*__STYLES__*/", (root / "report.css").read_text())
         .replace("/*__SCRIPT__*/", script)
