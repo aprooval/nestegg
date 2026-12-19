@@ -152,8 +152,10 @@ only; historical representativeness and tax/input uncertainty remain separate.
 
 Install `.[app,retire]`, then run `nestegg retire app` and open
 `http://127.0.0.1:8502` in Safari. The launcher works from an installed wheel as well
-as this checkout. In this repository the app finds the ignored
-`profiles/dashboard_snapshot.json` and `dashboard_config.json`; alternatively upload
+as this checkout. The app finds `dashboard_snapshot.json` and `dashboard_config.json`
+in the checkout's ignored `profiles/` directory regardless of the launch directory.
+Set `NESTEGG_PROFILES_DIR` to an absolute directory path to override it; installed
+copies outside a checkout default to `~/.nestegg/profiles`. Alternatively upload
 the snapshot and classification JSON. An uploaded snapshot does not silently inherit
 the local configuration. The saved scenario is a separate JSON file containing
 settings only. A stale source split requires an explicit unresolved-account selection.

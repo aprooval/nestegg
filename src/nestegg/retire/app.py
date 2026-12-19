@@ -3,13 +3,13 @@
 import hashlib
 import json
 from dataclasses import MISSING, fields
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
 from nestegg.disclaimer import FINANCIAL_DISCLAIMER
+from nestegg.paths import profiles_dir
 from nestegg.retire.analysis import analyze
 from nestegg.retire.inputs import import_portfolio, stale_splits
 from nestegg.retire.report import render_report
@@ -34,8 +34,8 @@ def main():
     st.title("Retirement projections")
     st.caption("Monarch balances · Local calculations · Exportable HTML")
     st.caption(FINANCIAL_DISCLAIMER)
-    snapshot_path = Path("profiles/dashboard_snapshot.json")
-    config_path = Path("profiles/dashboard_config.json")
+    snapshot_path = profiles_dir() / "dashboard_snapshot.json"
+    config_path = snapshot_path.with_name("dashboard_config.json")
     with st.sidebar.expander("Data sources", expanded=not snapshot_path.exists()):
         uploaded = st.file_uploader(
             "Monarch snapshot",

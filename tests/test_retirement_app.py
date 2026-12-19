@@ -59,12 +59,17 @@ def test_untrusted_labels_cannot_close_script_or_replace_template_markers():
     assert json.loads(encoded)["scenario"]["expenses"][0]["label"] == s.expenses[0].label
 
 
-def test_cli_report_export_and_validation(tmp_path, capsys):
+@pytest.mark.parametrize("explicit_output", [True, False])
+def test_cli_report_export_and_validation(tmp_path, capsys, monkeypatch, explicit_output):
     snapshot = tmp_path / "snapshot.json"
     snapshot.write_text(json.dumps(fixture()))
     profile = tmp_path / "scenario.json"
     profile.write_text(json.dumps(Scenario(salary=100_000, paths=2).to_dict()))
-    output = tmp_path / "report.html"
+    monkeypatch.setenv("NESTEGG_PROFILES_DIR", str(tmp_path / "data"))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    output = tmp_path / "report.html" if explicit_output else tmp_path / "data/retirement.html"
     main(
         [
             "retire",
@@ -73,8 +78,7 @@ def test_cli_report_export_and_validation(tmp_path, capsys):
             str(snapshot),
             "--profile",
             str(profile),
-            "--output",
-            str(output),
+            *(["--output", str(output)] if explicit_output else []),
             "--selected-only",
             "--seed",
             "12",
@@ -102,6 +106,7 @@ def test_streamlit_requires_salary_and_runs_then_exports(tmp_path, monkeypatch):
     profiles = tmp_path / "profiles"
     profiles.mkdir()
     (profiles / "dashboard_snapshot.json").write_text(json.dumps(fixture()))
+    monkeypatch.setenv("NESTEGG_PROFILES_DIR", str(profiles))
     monkeypatch.chdir(tmp_path)
     at = AppTest.from_file(str(app), default_timeout=30).run()
     assert not at.exception
@@ -132,6 +137,7 @@ def test_internal_calculation_errors_surface_without_publishing_results(
     profiles = tmp_path / "profiles"
     profiles.mkdir()
     (profiles / "dashboard_snapshot.json").write_text(json.dumps(fixture()))
+    monkeypatch.setenv("NESTEGG_PROFILES_DIR", str(profiles))
     monkeypatch.chdir(tmp_path)
 
     def broken_calculation(*args, **kwargs):
@@ -157,6 +163,7 @@ def test_invalid_plan_inputs_are_explained_before_calculation(tmp_path, monkeypa
     profiles = tmp_path / "profiles"
     profiles.mkdir()
     (profiles / "dashboard_snapshot.json").write_text(json.dumps(fixture()))
+    monkeypatch.setenv("NESTEGG_PROFILES_DIR", str(profiles))
     monkeypatch.chdir(tmp_path)
 
     def unexpected_calculation(*args, **kwargs):

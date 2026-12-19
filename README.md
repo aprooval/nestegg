@@ -23,6 +23,12 @@ python3 -m venv .venv
 cp profiles/example_2026.toml profiles/me_2026.toml   # git-ignored; put your real numbers here
 ```
 
+Both apps and default report outputs use this checkout's `profiles/` directory,
+even when launched from another directory. Set `NESTEGG_PROFILES_DIR` to an absolute
+directory path to use a different location. An installed copy outside a checkout
+defaults to `~/.nestegg/profiles`. Explicit CLI paths remain relative to the working
+directory; classification settings default to the snapshot's sibling file.
+
 The example profile documents the inputs. Tax profiles require `tax_year` and
 `filing_status`; omitted optional income, deduction, and payment fields use the
 `Profile` defaults. Profile construction rejects unknown fields in those sections.
