@@ -1,6 +1,7 @@
 """Monarch adapter. No balance constants or credentials in scenario profiles."""
 
 from dataclasses import dataclass, field
+from datetime import date
 
 from nestegg.accounts import account_metadata, normalize_accounts, number, unwrap
 from nestegg.core.validation import finite_number
@@ -41,6 +42,7 @@ def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio
     Classification policy is shared. Simulation alternatives never write to Monarch
     or modify the caller's snapshot/configuration.
     """
+    as_of = date.fromisoformat(snapshot["as_of"])
     accounts = normalize_accounts(snapshot, config, unresolved_accounts)
     totals = dict(
         taxable=0.0, traditional=0.0, roth=0.0, hsa=0.0, unresolved=0.0, cash_excluded=0.0
@@ -83,7 +85,7 @@ def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio
     return Portfolio(
         **totals,
         liabilities=accounts["totals"]["liabilities"],
-        as_of=snapshot["as_of"],
+        as_of=as_of.isoformat(),
         sources=tuple(sources),
     )
 

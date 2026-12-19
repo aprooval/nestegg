@@ -242,3 +242,11 @@ def test_rule_precedence_is_preserved_when_account_override_is_removed():
     assert account["category"] == "tax_deferred"
     del config["accounts"]["plan"]["category"]
     assert import_portfolio(fixture(), config).roth == 700
+
+
+@pytest.mark.parametrize("as_of", ["", "not-a-date", "2026-02-30"])
+def test_imported_snapshot_date_cannot_fall_back_to_engine_default(as_of):
+    data = fixture()
+    data["as_of"] = as_of
+    with pytest.raises(ValueError):
+        import_portfolio(data)
