@@ -6,9 +6,9 @@ Not modeled: CA credits other than exemption credits, renter's credit, CA-specif
 depreciation / basis differences, nonresident/part-year rules.
 """
 
-import math
 from dataclasses import dataclass
 
+from nestegg.tax import rules
 from nestegg.tax.income import CapitalNet, Income
 from nestegg.tax.params import load_params, schedule
 
@@ -32,7 +32,11 @@ class CaliforniaResult:
 
     @property
     def income_tax(self) -> float:
-        return max(0.0, self.regular_tax - self.exemption_credits) + self.amt + self.behavioral_health_tax
+        return (
+            max(0.0, self.regular_tax - self.exemption_credits)
+            + self.amt
+            + self.behavioral_health_tax
+        )
 
 
 def compute_california(income: Income, federal_agi: float) -> CaliforniaResult:
@@ -48,7 +52,10 @@ def compute_california(income: Income, federal_agi: float) -> CaliforniaResult:
     # Deductions: no state income tax deduction, no SALT cap in CA.
     itemized_raw = prof.property_tax + prof.mortgage_interest + prof.charitable
     il = p["itemized_limitation"]
-    limit = min(il["max_fraction"] * itemized_raw, il["rate"] * max(0.0, federal_agi - il["agi_threshold"][fs.value]))
+    limit = min(
+        il["max_fraction"] * itemized_raw,
+        il["rate"] * max(0.0, federal_agi - il["agi_threshold"][fs.value]),
+    )
     itemized = itemized_raw - limit
     standard = p["standard_deduction"][fs.value]
     method = prof.deduction_method
@@ -62,11 +69,18 @@ def compute_california(income: Income, federal_agi: float) -> CaliforniaResult:
 
     # Exemption credits (Form 540 line 32 AGI Limitation Worksheet)
     ec = p["exemption_credit"]
-    steps = math.ceil(max(0.0, federal_agi - ec["agi_threshold"][fs.value]) / ec["step"][fs.value])
-    cut = ec["reduction_per_step"] * steps
-    n_personal = ec["personal_count"][fs.value]
-    personal = max(0.0, n_personal * ec["personal_each"] - cut * n_personal)
-    dependent = max(0.0, prof.dependents * ec["dependent_each"] - cut * prof.dependents)
+    credit_rules = dict(
+        income=federal_agi,
+        threshold=ec["agi_threshold"][fs.value],
+        step=ec["step"][fs.value],
+        reduction=ec["reduction_per_step"],
+    )
+    personal = rules.exemption_credit(
+        amount=ec["personal_each"], count=ec["personal_count"][fs.value], **credit_rules
+    )
+    dependent = rules.exemption_credit(
+        amount=ec["dependent_each"], count=prof.dependents, **credit_rules
+    )
     credits = personal + dependent
 
     bh = p["behavioral_health_tax"]
@@ -79,7 +93,12 @@ def compute_california(income: Income, federal_agi: float) -> CaliforniaResult:
     else:
         amti = taxable + standard + prof.iso_bargain_element
     a = p["amt"]
-    exemption = max(0.0, a["exemption"][fs.value] - a["phaseout_rate"] * max(0.0, amti - a["phaseout_start"][fs.value]))
+    exemption = rules.exemption(
+        income=amti,
+        amount=a["exemption"][fs.value],
+        start=a["phaseout_start"][fs.value],
+        rate=a["phaseout_rate"],
+    )
     tmt = a["rate"] * max(0.0, amti - exemption)
     amt = max(0.0, tmt - regular)
 
@@ -98,6 +117,7 @@ def compute_california(income: Income, federal_agi: float) -> CaliforniaResult:
         amt_exemption=exemption,
         tentative_minimum_tax=tmt,
         amt=amt,
-        marginal_rate=sched.marginal_rate(taxable) + (bh["rate"] if taxable > bh["threshold"] else 0.0),
+        marginal_rate=sched.marginal_rate(taxable)
+        + (bh["rate"] if taxable > bh["threshold"] else 0.0),
         sdi=sdi,
     )

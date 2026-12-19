@@ -55,7 +55,9 @@ Continued eligibility and a plan permitting catch-up are assumptions.
 
 The vectorized retirement tax adapter shares the existing federal/California policy
 tables and is cross-checked against the existing engine for their common rules.
-Published 2027 federal single-filer adjustments are included. Standard deductions,
+Published 2027 federal single-filer adjustments live in `tax/data/projection.toml`,
+separate from contribution limits. Scalar and vectorized adapters share bracket,
+capital-gain, AMT, exemption-phaseout, credit, and NIIT arithmetic. Standard deductions,
 ordinary brackets, capital-gain brackets, AMT, NIIT, Social Security taxation, CA
 exemption credits and the 1% CA tax above $1m are modeled. NIIT and Social Security
 thresholds remain nominal. Future indexed thresholds use sampled annual CPI as a
