@@ -8,6 +8,8 @@ long-term only if held MORE than one year (IRS Topic 409).
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from nestegg.core.validation import calendar_date, finite_number
+
 
 @dataclass
 class Lot:
@@ -15,6 +17,11 @@ class Lot:
     shares: float
     basis_per_share: float
     label: str = ""
+
+    def __post_init__(self):
+        calendar_date(self.acquired, "Lot acquisition date")
+        finite_number(self.shares, "Lot shares", 0)
+        finite_number(self.basis_per_share, "Lot basis", 0)
 
 
 @dataclass
@@ -89,7 +96,14 @@ def order_lots(lots: list[Lot], method: str) -> list[Lot]:
     return sorted(lots, key=keys[method], reverse=method in ("lifo", "hifo"))
 
 
-def sell(lots: list[Lot], shares: float, price: float, sale_date: date, method: str = "hifo") -> SaleResult:
+def sell(
+    lots: list[Lot], shares: float, price: float, sale_date: date, method: str = "hifo"
+) -> SaleResult:
+    finite_number(shares, "Sale shares", 0)
+    finite_number(price, "Sale price", 0)
+    calendar_date(sale_date, "Sale date")
+    if any(lot.acquired > sale_date for lot in lots):
+        raise ValueError("Sale date cannot precede lot acquisition")
     available = sum(l.shares for l in lots)
     if shares > available + 1e-9:
         raise ValueError(f"Cannot sell {shares} shares; only {available} held")

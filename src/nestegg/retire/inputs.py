@@ -4,6 +4,7 @@ import json
 from copy import deepcopy
 from dataclasses import dataclass, field
 
+from nestegg.core.validation import finite_number
 from nestegg.dashboard.model import build_dashboard, number, unwrap
 
 
@@ -33,8 +34,7 @@ class Portfolio:
             "cash_excluded",
             "liabilities",
         ):
-            if number(getattr(self, name)) < 0:
-                raise ValueError(f"{name} must be nonnegative")
+            finite_number(getattr(self, name), name, 0)
 
 
 def import_portfolio(snapshot, config=None, unresolved_accounts=()) -> Portfolio:
