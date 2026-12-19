@@ -7,6 +7,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from nestegg.paths import profiles_dir
+
 
 def register(groups):
     group = groups.add_parser("retire", help="local retirement projections and HTML reports")
@@ -20,7 +22,7 @@ def register(groups):
     )
     report.add_argument("--seed", type=int)
     report.add_argument("--paths", type=int)
-    report.add_argument("--output", default="profiles/retirement.html")
+    report.add_argument("--output", default=profiles_dir() / "retirement.html")
     report.add_argument("--selected-only", action="store_true", help="omit comparison runs")
     report.set_defaults(func=_report)
     app = commands.add_parser("app", help="serve only on localhost; open the URL in Safari")

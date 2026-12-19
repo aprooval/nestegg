@@ -5,6 +5,7 @@ from pathlib import Path
 
 from nestegg.accounts import load_snapshot
 from nestegg.disclaimer import FINANCIAL_DISCLAIMER
+from nestegg.paths import profiles_dir
 
 from .model import build_dashboard
 
@@ -47,7 +48,7 @@ def register(groups):
     p = groups.add_parser("dashboard", help="build a private interactive HTML financial dashboard")
     p.add_argument("--snapshot", required=True, help="Monarch MCP accounts/history snapshot JSON")
     p.add_argument(
-        "--output", default="profiles/dashboard.html", help="standalone HTML destination"
+        "--output", default=profiles_dir() / "dashboard.html", help="standalone HTML destination"
     )
     p.add_argument("--config", help="optional account classification / loan assumption JSON")
 
