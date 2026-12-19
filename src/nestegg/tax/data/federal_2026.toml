@@ -25,6 +25,10 @@ mfj = 32200
 mfs = 16100
 hoh = 24150
 
+# Single-filer additional standard deduction used by the retirement adapter.
+[age65_addition]
+single = 2050
+
 # [RP] 4.03 - long-term gains / qualified dividends stacked on top of ordinary income.
 [capital_gains.zero_rate_max]
 single = 49450

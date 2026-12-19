@@ -16,8 +16,29 @@ from nestegg.tax.profile import Profile
 
 
 @pytest.mark.parametrize(
-    "income,gain,dividend",
-    [(30_000, 0, 0), (250_000, 0, 0), (50_000, 70_000, 2000), (1_000_000, 200_000, 5000)],
+    "income",
+    [
+        0,
+        16_100,
+        49_449,
+        49_450,
+        49_451,
+        95_902,
+        200_000,
+        244_500,
+        260_777,
+        260_778,
+        260_779,
+        359_634,
+        500_000,
+        545_500,
+        680_200,
+        1_000_000,
+    ],
+)
+@pytest.mark.parametrize(
+    "gain,dividend",
+    [(-3000, 0), (0, 0), (49_450, 2000), (90_100, 0), (545_500, 0), (1_000_000, 5000)],
 )
 def test_retirement_tax_matches_existing_engine_for_shared_rules(income, gain, dividend):
     p = Profile(
@@ -191,3 +212,17 @@ def test_financial_array_arguments_cannot_be_passed_positionally():
         liability(100_000, 0, 0, 0, 0, 0, 65, 2027, 1)
     with pytest.raises(TypeError, match="positional"):
         fund_retirement(None, 100_000)
+
+
+def test_projection_tables_are_separate_from_annual_and_contribution_tables():
+    from nestegg.retire.policy import policy
+    from nestegg.tax.params import load_params, retirement_federal_params
+
+    annual = load_params("federal", 2026)
+    future = retirement_federal_params(2027)
+    assert annual["standard_deduction"]["single"] == 16_100
+    assert future["standard_deduction"]["single"] == 16_600
+    assert future["niit"] == annual["niit"]
+    assert "federal_2027" not in policy()
+    with pytest.raises(ValueError, match="2026"):
+        retirement_federal_params(2025)

@@ -1,36 +1,34 @@
-"""Vectorized retirement tax projection, reusing the tax package's policy tables.
+"""Vectorized retirement adapter over shared scalar/array tax rules and policy.
 
 Single / CA; standard deductions, qualified Roth/HSA, pooled long-term gains.
-No payroll taxes on distributions. Future indexing approximates statutory COLAs
-with sampled annual CPI; this is a projection, not a tax-return preparation API.
+Future indexing uses sampled CPI. This is a projection, not return preparation.
 """
 
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
-from nestegg.tax.params import load_params
+from nestegg.core.brackets import progressive_tax
+from nestegg.tax import rules
+from nestegg.tax.params import load_params, projection_policy, retirement_federal_params
 
-from .policy import policy
-
-
-def progressive(income, brackets, index):
-    result = np.zeros_like(np.asarray(income, dtype=float))
-    prior = 0
-    for floor, rate in brackets:
-        result += np.maximum(0, income - floor * index) * (rate - prior)
-        prior = rate
-    return result
+progressive = partial(progressive_tax, maximum=np.maximum)
+_ARRAY_OPS = {"minimum": np.minimum, "maximum": np.maximum}
 
 
 def taxable_social_security(other_income, benefits):
-    provisional = other_income + benefits * 0.5
-    low = np.minimum(benefits * 0.5, np.maximum(0, provisional - 25_000) * 0.5)
-    high = np.minimum(
-        benefits * 0.85,
-        np.maximum(0, provisional - 34_000) * 0.85 + np.minimum(4500, benefits * 0.5),
+    p = projection_policy()["social_security"]
+    provisional = other_income + benefits * p["low_rate"]
+    low = np.minimum(
+        benefits * p["low_rate"], np.maximum(0, provisional - p["low"]) * p["low_rate"]
     )
-    return np.where(provisional > 34_000, high, low)
+    high = np.minimum(
+        benefits * p["high_rate"],
+        np.maximum(0, provisional - p["high"]) * p["high_rate"]
+        + np.minimum((p["high"] - p["low"]) * p["low_rate"], benefits * p["low_rate"]),
+    )
+    return np.where(provisional > p["high"], high, low)
 
 
 @dataclass
@@ -56,76 +54,86 @@ def liability(
     year,
     index,
 ):
-    """Nominal amounts; caller nets each jurisdiction's capital losses separately.
-
-    ordinary excludes dividends/Treasury interest/SS; gains may include the $3k
-    capital loss deduction. ca_hsa_income includes its own net capital loss limit.
-    """
-    f = load_params("federal", 2026)
+    """Nominal amounts; caller nets jurisdiction-specific capital losses first."""
+    f = retirement_federal_params(year)
     c = load_params("california", 2026)
-    p = policy()["federal_2027"]
-    if year < 2027:
-        brackets = f["brackets"]["single"]
-        standard, age_add = f["standard_deduction"]["single"], 2050
-        zero, fifteen = (
-            f["capital_gains"]["zero_rate_max"]["single"],
-            f["capital_gains"]["fifteen_rate_max"]["single"],
-        )
-        exempt, phase, high = (
-            f["amt"]["exemption"]["single"],
-            f["amt"]["phaseout_start"]["single"],
-            f["amt"]["high_rate_threshold"]["single"],
-        )
-    else:
-        brackets, standard, age_add = p["brackets"], p["standard"], p["age65_addition"]
-        zero, fifteen = p["capital_zero"], p["capital_fifteen"]
-        exempt, phase, high = p["amt_exemption"], p["amt_phaseout"], p["amt_high_threshold"]
+    cg, amt = f["capital_gains"], f["amt"]
+    zero = cg["zero_rate_max"]["single"] * index
+    fifteen = cg["fifteen_rate_max"]["single"] * index
     other = ordinary + gains + qualified_dividends + treasury_interest
-    taxable_ss = taxable_social_security(other, social_security)
-    agi = other + taxable_ss
-    deduction = (standard + (age_add if age >= 65 else 0)) * index
-    # Temporary 2025–28 senior deduction (current user's cohort never qualifies).
-    if age >= 65 and year <= 2028:
-        deduction += np.maximum(0, 6000 - 0.06 * np.maximum(0, agi - 75_000))
+    agi = other + taxable_social_security(other, social_security)
+    deduction = (
+        f["standard_deduction"]["single"] + (f["age65_addition"]["single"] if age >= 65 else 0)
+    ) * index
+    senior = projection_policy()["senior_deduction"]
+    if age >= 65 and year <= senior["last_year"]:
+        deduction += rules.exemption(
+            income=agi,
+            amount=senior["amount"],
+            start=senior["phaseout_start"],
+            rate=senior["phaseout_rate"],
+            maximum=np.maximum,
+        )
     taxable = np.maximum(0, agi - deduction)
     pref = np.minimum(taxable, np.maximum(0, gains) + qualified_dividends)
     ord_taxable = taxable - pref
-    zero_amount = np.minimum(pref, np.maximum(0, zero * index - ord_taxable))
-    fifteen_amount = np.minimum(
-        pref - zero_amount, np.maximum(0, fifteen * index - ord_taxable - zero_amount)
+    capital_tax = rules.capital_tax(
+        preferential=pref, ordinary=ord_taxable, zero_max=zero, fifteen_max=fifteen, **_ARRAY_OPS
     )
-    capital_tax = 0.15 * fifteen_amount + 0.20 * (pref - zero_amount - fifteen_amount)
     regular = np.minimum(
-        progressive(taxable, brackets, index),
-        progressive(ord_taxable, brackets, index) + capital_tax,
+        progressive(taxable, f["brackets"]["single"], index),
+        progressive(ord_taxable, f["brackets"]["single"], index) + capital_tax,
     )
-    exemption = np.maximum(0, exempt * index - 0.5 * np.maximum(0, agi - phase * index))
-    amt_base = np.maximum(0, agi - exemption)
-    amt_ord = np.maximum(0, amt_base - pref)
-    amt = np.minimum(
-        0.26 * amt_base + 0.02 * np.maximum(0, amt_base - high * index),
-        0.26 * amt_ord + 0.02 * np.maximum(0, amt_ord - high * index) + capital_tax,
+    exemption = rules.exemption(
+        income=agi,
+        amount=amt["exemption"]["single"] * index,
+        start=amt["phaseout_start"]["single"] * index,
+        rate=amt["phaseout_rate"],
+        maximum=np.maximum,
+    )
+    tentative = rules.tentative_minimum_tax(
+        income=agi - exemption,
+        preferential=pref,
+        ordinary=ord_taxable,
+        zero_max=zero,
+        fifteen_max=fifteen,
+        threshold=amt["high_rate_threshold"]["single"] * index,
+        low_rate=amt["low_rate"],
+        high_rate=amt["high_rate"],
+        **_ARRAY_OPS,
     )
     nii = np.maximum(0, gains + qualified_dividends + treasury_interest)
-    federal = np.maximum(regular, amt) + 0.038 * np.maximum(0, np.minimum(nii, agi - 200_000))
+    federal = np.maximum(regular, tentative) + rules.investment_surtax(
+        income=nii,
+        magi=agi,
+        threshold=f["niit"]["threshold"]["single"],
+        rate=f["niit"]["rate"],
+        **_ARRAY_OPS,
+    )
 
-    ca_agi = ordinary + gains + qualified_dividends + ca_hsa_income  # SS/Treasury interest exempt.
+    ca_agi = ordinary + gains + qualified_dividends + ca_hsa_income
     ca_taxable = np.maximum(0, ca_agi - c["standard_deduction"]["single"] * index)
     credit = c["exemption_credit"]
-    steps = np.ceil(
-        np.maximum(0, agi - credit["agi_threshold"]["single"] * index) / credit["step"]["single"]
-    )
-    credits = np.maximum(
-        0,
-        credit["personal_each"] * index * (2 if age >= 65 else 1)
-        - 6 * steps * (2 if age >= 65 else 1),
+    credits = rules.exemption_credit(
+        income=agi,
+        amount=credit["personal_each"] * index,
+        count=2 if age >= 65 else 1,
+        threshold=credit["agi_threshold"]["single"] * index,
+        step=credit["step"]["single"],
+        reduction=credit["reduction_per_step"],
+        maximum=np.maximum,
+        ceiling=np.ceil,
     )
     california = np.maximum(0, progressive(ca_taxable, c["brackets"]["single"], index) - credits)
-    ca_exempt = np.maximum(
-        0,
-        c["amt"]["exemption"]["single"] * index
-        - 0.25 * np.maximum(0, ca_agi - c["amt"]["phaseout_start"]["single"] * index),
+    ca_amt = c["amt"]
+    ca_exempt = rules.exemption(
+        income=ca_agi,
+        amount=ca_amt["exemption"]["single"] * index,
+        start=ca_amt["phaseout_start"]["single"] * index,
+        rate=ca_amt["phaseout_rate"],
+        maximum=np.maximum,
     )
-    california = np.maximum(california, 0.07 * np.maximum(0, ca_agi - ca_exempt))
-    california += 0.01 * np.maximum(0, ca_taxable - 1_000_000)  # Not indexed.
+    california = np.maximum(california, ca_amt["rate"] * np.maximum(0, ca_agi - ca_exempt))
+    surcharge = c["behavioral_health_tax"]
+    california += surcharge["rate"] * np.maximum(0, ca_taxable - surcharge["threshold"])
     return Taxes(federal, california, agi)
