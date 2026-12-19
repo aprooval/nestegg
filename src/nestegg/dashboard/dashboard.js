@@ -31,8 +31,8 @@
   function pieces(account) {
     const override = state.config.accounts[account.id]?.category;
     if (override) return [{category:override, amount:account.balance, label:account.name}];
-    if (account.source_allocations.length) return account.source_allocations;
-    return [{category:account.category, amount:account.balance, label:account.name}];
+    if (account.default_allocations.length) return account.default_allocations;
+    return [{category:account.default_category, amount:account.balance, label:account.name}];
   }
   function assetItems() {
     const totals = Object.fromEntries(Object.keys(data.categories).map(k => [k, 0]));
@@ -185,10 +185,10 @@
     const assets = [], liabilities = [];
     data.accounts.forEach(account => {
       if (account.balance >= 0) pieces(account).forEach(piece => {
-        assets.push({name:account.source_allocations.length && !state.config.accounts[account.id]?.category ? piece.label : account.name,
-          detail:account.source_allocations.length && !state.config.accounts[account.id]?.category ? account.name : '',
+        assets.push({name:account.default_allocations.length && !state.config.accounts[account.id]?.category ? piece.label : account.name,
+          detail:account.default_allocations.length && !state.config.accounts[account.id]?.category ? account.name : '',
           institution:account.institution, type:account.type, category:piece.category, balance:piece.amount,
-          note:account.source_allocations.length && !state.config.accounts[account.id]?.category
+          note:account.default_allocations.length && !state.config.accounts[account.id]?.category
             ? [account.classification_note, piece.note].filter(Boolean).join(' · ')
             : state.config.accounts[account.id]?.category ? 'Report classification override' : account.classification_note});
       });
@@ -233,8 +233,8 @@
 
   function openClassifications() {
     $('classification-rows').innerHTML = data.accounts.filter(a=>a.balance>0).map(a => {
-      const current = state.config.accounts[a.id]?.category || (a.source_allocations.length ? 'mixed' : a.category);
-      return `<label class="classification-row"><div>${escapeHTML(a.name)}<small>${money(a.balance,true)}${a.source_allocations.length ? ' · statement contains multiple tax sources' : ''}</small></div><select data-account="${escapeHTML(a.id)}" aria-label="Category for ${escapeHTML(a.name)}">${a.source_allocations.length ? `<option value="mixed" ${current==='mixed'?'selected':''}>Keep statement split</option>` : ''}${Object.entries(data.categories).map(([id,label])=>`<option value="${id}" ${current===id?'selected':''}>${escapeHTML(label)}</option>`).join('')}</select></label>`;
+      const current = state.config.accounts[a.id]?.category || a.default_category;
+      return `<label class="classification-row"><div>${escapeHTML(a.name)}<small>${money(a.balance,true)}${a.default_allocations.length ? ' · statement contains multiple tax sources' : ''}</small></div><select data-account="${escapeHTML(a.id)}" aria-label="Category for ${escapeHTML(a.name)}">${a.default_allocations.length ? `<option value="mixed" ${current==='mixed'?'selected':''}>Keep statement split</option>` : ''}${Object.entries(data.categories).map(([id,label])=>`<option value="${id}" ${current===id?'selected':''}>${escapeHTML(label)}</option>`).join('')}</select></label>`;
     }).join('');
     $('classification-dialog').showModal();
   }
@@ -269,8 +269,8 @@
   $('download-settings').addEventListener('click', () => downloadJSON(state.config, 'dashboard_config.json'));
   $('download-button').addEventListener('click', () => {
     const accounts = data.accounts.map(account => ({...account,
-      category:state.config.accounts[account.id]?.category || (account.source_allocations.length ? 'mixed' : account.category),
-      allocations:state.config.accounts[account.id]?.category ? [] : account.source_allocations}));
+      category:state.config.accounts[account.id]?.category || account.default_category,
+      allocations:state.config.accounts[account.id]?.category ? [] : account.default_allocations}));
     downloadJSON({...data, accounts, config:state.config}, `nestegg-${data.as_of}.json`);
   });
   const storedTheme=storage.get('nestegg:theme','light');document.documentElement.dataset.theme=storedTheme;

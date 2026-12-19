@@ -106,7 +106,7 @@ def classify(account):
     return "unclassified", "Confirm this account's tax treatment."
 
 
-def account_settings(account, config):
+def account_settings(account, config, *, include_account=True):
     """Persistent classification metadata matches accounts without storing balances."""
     setting = {}
     for rule in config.get("classification_rules", []):
@@ -125,7 +125,8 @@ def account_settings(account, config):
         if "type" in match and account["type"].casefold() != match["type"].casefold():
             continue
         setting["category"] = rule["category"]
-    setting.update(config.get("accounts", {}).get(str(account["id"]), {}))
+    if include_account:
+        setting.update(config.get("accounts", {}).get(str(account["id"]), {}))
     return setting
 
 
@@ -182,7 +183,10 @@ def normalize_accounts(snapshot, config=None, unresolved_accounts=()):
                     f"The recorded tax split for {raw['name']} does not match its current balance"
                 )
             category, assumption = "mixed", "Manual split from Monarch account notes"
-        setting = account_settings(raw, config)
+        setting = account_settings(raw, config, include_account=False)
+        default_category = setting.get("category", category)
+        default_allocations = [] if "category" in setting else allocations
+        setting.update(config["accounts"].get(account_id, {}))
         if account_id in unresolved:
             setting["category"] = "unclassified"
         category = setting.get("category", category)
@@ -198,7 +202,8 @@ def normalize_accounts(snapshot, config=None, unresolved_accounts=()):
             "classification_note": "User classification" if "category" in setting else assumption,
         }
         account["allocations"] = [] if "category" in setting else allocations
-        account["source_allocations"] = allocations
+        account["default_allocations"] = default_allocations
+        account["default_category"] = default_category
         account["purpose"] = account_purpose(raw)
         account["repayment"] = extra.get("repayment", {})
         accounts.append(account)
