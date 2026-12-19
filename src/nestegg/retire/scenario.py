@@ -5,6 +5,8 @@ from dataclasses import asdict, dataclass
 from math import isfinite
 from pathlib import Path
 
+from nestegg.core.validation import finite_number
+
 
 @dataclass(frozen=True)
 class Expense:
@@ -20,8 +22,7 @@ class Expense:
             raise ValueError("An expense description is required")
         if not 60 <= self.age <= 119 or not 1 <= self.years <= 40:
             raise ValueError("Expense age or duration is outside the modeled retirement period")
-        if not isfinite(self.amount) or self.amount < 0:
-            raise ValueError("Expense amount must be finite and nonnegative")
+        finite_number(self.amount, "Expense amount", 0)
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,10 @@ class Scenario:
     schema: str = "nestegg.retirement.scenario.v1"
 
     def __post_init__(self):
+        if type(self.hsa_eligible) is not bool:
+            raise ValueError("hsa_eligible must be a boolean")
+        if any(not isinstance(item, str) for item in self.unresolved_accounts):
+            raise ValueError("Unresolved account IDs must be strings")
         if self.schema != "nestegg.retirement.scenario.v1":
             raise ValueError("Unsupported retirement scenario schema")
         for key in (
@@ -97,8 +102,7 @@ class Scenario:
             "social_security",
         ):
             value = getattr(self, key)
-            if not isfinite(value) or value < 0:
-                raise ValueError(f"{key} must be finite and nonnegative")
+            finite_number(value, key, 0)
         if self.salary <= 0 or self.annual_spending <= 0:
             raise ValueError("Positive gross salary and retirement spending are required")
         for key in (
@@ -111,12 +115,14 @@ class Scenario:
             "equity_dividend_yield",
             "bond_income_yield",
         ):
-            if not isfinite(getattr(self, key)) or not 0 <= getattr(self, key) <= 1:
+            finite_number(getattr(self, key), key, 0)
+            if getattr(self, key) > 1:
                 raise ValueError(f"{key} must be a fraction between 0 and 1")
         if self.healthcare > self.annual_spending * self.essential_fraction:
             raise ValueError("Ordinary healthcare must fit inside the essential budget")
         if not 62 <= self.social_security_age <= 70:
             raise ValueError("Social Security claiming age must be 62–70")
+        finite_number(self.healthcare_real_growth, "healthcare_real_growth", 0)
         if (
             not isfinite(self.healthcare_real_growth)
             or not 0 <= self.healthcare_real_growth <= 0.10

@@ -8,10 +8,16 @@ California is computed first because the federal SALT deduction depends on CA ta
 from dataclasses import dataclass
 from datetime import date
 
+from nestegg.core.validation import calendar_date, finite_number
 from nestegg.tax.california import CaliforniaResult, compute_california
-from nestegg.tax.federal import FederalResult, additional_medicare_withheld, compute_federal, payroll_taxes
+from nestegg.tax.federal import (
+    FederalResult,
+    additional_medicare_withheld,
+    compute_federal,
+    payroll_taxes,
+)
 from nestegg.tax.income import Income
-from nestegg.tax.lots import SaleResult, sell
+from nestegg.tax.lots import LOT_METHODS, SaleResult, sell
 from nestegg.tax.profile import Profile
 
 
@@ -21,6 +27,13 @@ class SalePlan:
     price: float
     sale_date: date
     lot_method: str = "hifo"
+
+    def __post_init__(self):
+        finite_number(self.shares, "Sale shares", 0)
+        finite_number(self.price, "Sale price", 0)
+        calendar_date(self.sale_date, "Sale date")
+        if self.lot_method not in LOT_METHODS:
+            raise ValueError("Unsupported lot method")
 
 
 @dataclass
@@ -47,7 +60,13 @@ class TaxEstimate:
 
 
 def estimate(profile: Profile, plan: SalePlan | None = None) -> TaxEstimate:
-    sale = sell(profile.lots, plan.shares, plan.price, plan.sale_date, plan.lot_method) if plan and plan.shares else None
+    if plan is not None and plan.sale_date.year != profile.tax_year:
+        raise ValueError("Sale date must fall in tax_year")
+    sale = (
+        sell(profile.lots, plan.shares, plan.price, plan.sale_date, plan.lot_method)
+        if plan and plan.shares
+        else None
+    )
     income = Income(profile, sale)
 
     ca = compute_california(income, federal_agi=_federal_agi_for_ca(income))
@@ -62,7 +81,9 @@ def estimate(profile: Profile, plan: SalePlan | None = None) -> TaxEstimate:
         federal=fed,
         california=ca,
         fica=payroll_taxes(income),
-        federal_paid=profile.federal_withholding + profile.federal_estimated_payments + additional_medicare_withheld(income),
+        federal_paid=profile.federal_withholding
+        + profile.federal_estimated_payments
+        + additional_medicare_withheld(income),
         ca_paid=profile.ca_withholding + profile.ca_estimated_payments,
     )
 
@@ -104,7 +125,13 @@ class SweepRow:
         return self.proceeds - self.incremental_tax
 
 
-def sweep(profile: Profile, share_counts: list[float], price: float, sale_date: date, lot_method: str = "hifo") -> list[SweepRow]:
+def sweep(
+    profile: Profile,
+    share_counts: list[float],
+    price: float,
+    sale_date: date,
+    lot_method: str = "hifo",
+) -> list[SweepRow]:
     baseline = estimate(profile)
     return [
         SweepRow(n, estimate(profile, SalePlan(n, price, sale_date, lot_method)), baseline)
