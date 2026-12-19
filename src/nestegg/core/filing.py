@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class FilingStatus(str, Enum):
+class FilingStatus(StrEnum):
     SINGLE = "single"
     MFJ = "mfj"  # married filing jointly (also use for qualifying surviving spouse)
     MFS = "mfs"  # married filing separately

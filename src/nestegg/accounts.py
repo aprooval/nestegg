@@ -36,6 +36,8 @@ def load_snapshot(path):
 
 def number(value):
     """Read a source number without hiding malformed or non-finite values."""
+    if isinstance(value, bool):
+        raise ValueError("Source numbers cannot be booleans")
     value = float(value)
     if not isfinite(value):
         raise ValueError("Source numbers must be finite")
@@ -153,8 +155,11 @@ def normalize_accounts(snapshot, config=None, unresolved_accounts=()):
     """Read balances/classifications without dashboard history or loan projections."""
     config = classification_config(config)
     raw_accounts = unwrap(snapshot["accounts"])
+    account_ids = [str(account["id"]) for account in raw_accounts["accounts"]]
+    if len(account_ids) != len(set(account_ids)):
+        raise ValueError("Account IDs must be unique within a snapshot")
     unresolved = set(unresolved_accounts)
-    if unresolved - {str(a["id"]) for a in raw_accounts["accounts"]}:
+    if unresolved - set(account_ids):
         raise ValueError("Unresolved account selection contains unknown account IDs")
     accounts, notices = [], []
     for raw in raw_accounts["accounts"]:

@@ -157,7 +157,7 @@ def load_profile(path: str | Path) -> Profile:
         kwargs.update(values)
 
     kwargs["rsu_vests"] = [RSUVest(**v) for v in raw.get("rsu_vests", [])]
-    kwargs["lots"] = [Lot(**l) for l in raw.get("lots", [])]
+    kwargs["lots"] = [Lot(**lot) for lot in raw.get("lots", [])]
     sale = raw.get("sale", {})
     known_fields(sale, {"price", "date", "lot_method"}, "sale")
     kwargs["default_sale_price"] = sale.get("price")

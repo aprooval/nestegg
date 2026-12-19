@@ -81,3 +81,31 @@ def test_valid_zero_price_and_capital_losses_are_preserved():
     )
     assert result.sale.proceeds == 0
     assert result.sale.short_term_gain < 0
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_boolean_source_numbers_fail_instead_of_becoming_dollars(value):
+    from nestegg.accounts import number
+
+    with pytest.raises(ValueError, match="booleans"):
+        number(value)
+    assert number("0") == 0
+    assert number("123.45") == 123.45
+
+
+def test_duplicate_account_ids_fail_before_classification_or_totals():
+    from nestegg.accounts import normalize_accounts
+
+    snapshot = {
+        "accounts": {
+            "accounts": [
+                {"id": "same", "name": "Roth", "type": "Roth IRA", "balance": 100},
+                {"id": "same", "name": "Traditional", "type": "401k", "balance": 100},
+            ],
+            "total_asset_balance": 200,
+            "total_liabilities_balance": 0,
+            "total_balance": 200,
+        }
+    }
+    with pytest.raises(ValueError, match="unique"):
+        normalize_accounts(snapshot)

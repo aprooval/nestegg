@@ -300,15 +300,7 @@ def main():
         else:
             try:
                 records = events.to_dict("records")
-                expenses = tuple(
-                    Expense(
-                        age=int(e["age"]),
-                        amount=float(e["amount"]),
-                        years=int(e["years"]),
-                        label=e["label"],
-                    )
-                    for e in records
-                )
+                expenses = tuple(Expense(**record) for record in records)
                 scenario = Scenario(
                     salary=salary,
                     current_age=current_age,
@@ -339,6 +331,9 @@ def main():
                     bond_income_yield=bond_yield / 100,
                 )
                 portfolio = import_portfolio(snapshot, config, scenario.unresolved_accounts)
+            except (ValueError, KeyError, TypeError) as exc:
+                st.error(f"Invalid plan inputs: {exc}")
+            else:
                 bar = st.progress(0.0, text="Preparing matched paths")
                 result = analyze(
                     portfolio,
@@ -351,8 +346,6 @@ def main():
                 st.session_state["retirement_source"] = hashlib.sha256(
                     snapshot_bytes + json.dumps(config, sort_keys=True).encode()
                 ).hexdigest()
-            except (ValueError, KeyError, TypeError) as exc:
-                st.error(f"Cannot project this plan: {exc}")
     if "retirement_result" in st.session_state:
         result = st.session_state["retirement_result"]
         source_hash = hashlib.sha256(

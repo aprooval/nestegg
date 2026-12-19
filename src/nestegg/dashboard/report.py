@@ -50,10 +50,7 @@ def register(groups):
     p.add_argument("--config", help="optional account classification / loan assumption JSON")
 
     def run(args):
-        try:
-            result = write_dashboard(args.snapshot, args.output, args.config)
-        except (ValueError, KeyError, OSError) as exc:
-            p.error(str(exc))
+        result = write_dashboard(args.snapshot, args.output, args.config)
         print(f"Dashboard written to {result.resolve()}")
 
     p.set_defaults(func=run)

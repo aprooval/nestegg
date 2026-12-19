@@ -86,10 +86,10 @@ LOT_METHODS = {
 
 def order_lots(lots: list[Lot], method: str) -> list[Lot]:
     keys = {
-        "fifo": lambda l: l.acquired,
-        "lifo": lambda l: l.acquired,
-        "hifo": lambda l: l.basis_per_share,
-        "lofo": lambda l: l.basis_per_share,
+        "fifo": lambda lot: lot.acquired,
+        "lifo": lambda lot: lot.acquired,
+        "hifo": lambda lot: lot.basis_per_share,
+        "lofo": lambda lot: lot.basis_per_share,
     }
     if method not in keys:
         raise ValueError(f"lot method must be one of {list(LOT_METHODS)}")
@@ -104,7 +104,7 @@ def sell(
     calendar_date(sale_date, "Sale date")
     if any(lot.acquired > sale_date for lot in lots):
         raise ValueError("Sale date cannot precede lot acquisition")
-    available = sum(l.shares for l in lots)
+    available = sum(lot.shares for lot in lots)
     if shares > available + 1e-9:
         raise ValueError(f"Cannot sell {shares} shares; only {available} held")
     remaining = shares
