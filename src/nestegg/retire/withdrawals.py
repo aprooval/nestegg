@@ -22,6 +22,7 @@ class Withdrawal:
 
 def fund_retirement(
     ledger: Ledger,
+    *,
     spending,
     healthcare,
     rmd,
@@ -38,7 +39,6 @@ def fund_retirement(
     year,
     index,
     weight,
-    *,
     ordinary_before=0,
     benefit_cash=None,
 ):
@@ -87,15 +87,15 @@ def fund_retirement(
         # CA taxes investment gains, not the distribution of already-taxed basis.
         ordinary = ordinary_before + rmd_paid + draws[:, TRADITIONAL] + draws[:, HSA]
         tax = liability(
-            ordinary,
-            fed_allowed,
-            dividends,
-            treasury_interest,
-            ca_hsa_income + ca_allowed - fed_allowed - draws[:, HSA],
-            social_security,
-            age,
-            year,
-            index,
+            ordinary=ordinary,
+            gains=fed_allowed,
+            qualified_dividends=dividends,
+            treasury_interest=treasury_interest,
+            ca_hsa_income=ca_hsa_income + ca_allowed - fed_allowed - draws[:, HSA],
+            social_security=social_security,
+            age=age,
+            year=year,
+            index=index,
         )
         net = cash + amount - tax.total - surcharge
         return net, draws, tax, np.maximum(0, -fed_net - 3000), np.maximum(0, -ca_net - 3000)

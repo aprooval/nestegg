@@ -128,12 +128,12 @@ def test_medicare_uses_exactly_two_year_old_magi_after_buffer_wraps(monkeypatch)
 
     def record_tax(*args, **kwargs):
         tax = original_tax(*args, **kwargs)
-        magi[args[7]] = tax.magi.copy()
+        magi[kwargs["year"]] = tax.magi.copy()
         return tax
 
     def record_working_tax(*args, **kwargs):
         tax = original_tax(*args, **kwargs)
-        magi.setdefault(args[7], tax.magi.copy())
+        magi.setdefault(kwargs["year"], tax.magi.copy())
         return tax
 
     def record_surcharge(income, index):

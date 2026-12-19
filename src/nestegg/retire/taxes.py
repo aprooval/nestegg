@@ -45,6 +45,7 @@ class Taxes:
 
 
 def liability(
+    *,
     ordinary,
     gains,
     qualified_dividends,
