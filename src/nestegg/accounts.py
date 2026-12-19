@@ -4,6 +4,8 @@ import json
 import re
 from math import isfinite
 
+from nestegg.core.validation import finite_number, known_fields
+
 CATEGORIES = {
     "cash": "Cash",
     "tax_deferred": "Tax-deferred",
@@ -40,17 +42,44 @@ def number(value):
     return value
 
 
+def classification_config(config=None):
+    """One file format for dashboard edits and retirement classifications."""
+    config = {} if config is None else config
+    known_fields(config, {"schema", "accounts", "classification_rules"}, "classification settings")
+    schema = "nestegg.classifications.v1"
+    if config.get("schema", schema) != schema:
+        raise ValueError("Unsupported classification settings schema")
+    accounts = config.get("accounts", {})
+    for account_id, setting in accounts.items():
+        known_fields(
+            setting, {"category", "apr_percent", "monthly_payment"}, f"account {account_id}"
+        )
+        if "category" in setting and setting["category"] not in CATEGORIES:
+            raise ValueError(f"Unknown asset category: {setting['category']}")
+        for field in ("apr_percent", "monthly_payment"):
+            if field in setting:
+                finite_number(setting[field], field, 0)
+        if setting.get("monthly_payment") == 0:
+            raise ValueError("monthly_payment must be positive")
+    rules = config.get("classification_rules", [])
+    for rule in rules:
+        known_fields(rule, {"match", "category"}, "classification rule")
+        known_fields(rule["match"], {"institution", "name_pattern", "type"}, "classification match")
+        if not rule["match"]:
+            raise ValueError("Classification rules require at least one match field")
+        if rule["category"] not in CATEGORIES:
+            raise ValueError(f"Unknown asset category: {rule['category']}")
+        if "name_pattern" in rule["match"]:
+            re.compile(rule["match"]["name_pattern"])
+    return {"schema": schema, "accounts": accounts, "classification_rules": rules}
+
+
 def classify(account):
     """Account-level defaults; traditional/Roth mixtures need explicit overrides."""
     kind = str(account.get("subtype") or account["type"]).lower()
     name = account["name"].lower()
     text = kind + " " + name
-    if (
-        "roth" in text
-        or re.search(r"\bhsa\b", kind)
-        or "health savings" in kind
-        or kind in {"529", "529 plan"}
-    ):
+    if "roth" in text or account_purpose(account) == "hsa" or kind in {"529", "529 plan"}:
         return "tax_free", "Tax-free assumes qualified withdrawals."
     if kind in {"checking", "savings", "cash", "cd", "money market", "depository"}:
         return "cash", ""
@@ -121,7 +150,7 @@ def account_purpose(account):
 
 def normalize_accounts(snapshot, config=None, unresolved_accounts=()):
     """Read balances/classifications without dashboard history or loan projections."""
-    config = {} if config is None else config
+    config = classification_config(config)
     raw_accounts = unwrap(snapshot["accounts"])
     unresolved = set(unresolved_accounts)
     if unresolved - {str(a["id"]) for a in raw_accounts["accounts"]}:
@@ -169,6 +198,7 @@ def normalize_accounts(snapshot, config=None, unresolved_accounts=()):
             "classification_note": "User classification" if "category" in setting else assumption,
         }
         account["allocations"] = [] if "category" in setting else allocations
+        account["source_allocations"] = allocations
         account["purpose"] = account_purpose(raw)
         account["repayment"] = extra.get("repayment", {})
         accounts.append(account)
@@ -191,6 +221,7 @@ def normalize_accounts(snapshot, config=None, unresolved_accounts=()):
         )
     return {
         "accounts": accounts,
+        "config": config,
         "totals": {"net_worth": net_worth, "assets": assets, "liabilities": total_liabilities},
         "coverage": {
             "hidden_count": excluded.get("hidden_account_count", 0),

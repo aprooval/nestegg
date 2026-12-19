@@ -10,7 +10,7 @@
   const dateText = (s, options = {month:'short', year:'numeric'}) => parseDate(s).toLocaleDateString('en-US', {...options, timeZone:'UTC'});
   const colors = {cash:'var(--cash)', tax_deferred:'var(--deferred)', tax_free:'var(--free)', after_tax:'var(--after)', unclassified:'var(--unknown)'};
   const storage = {get(k, fallback) {return JSON.parse(localStorage.getItem(k)) ?? fallback;}, set(k, v) {localStorage.setItem(k, JSON.stringify(v));}};
-  const state = {range:'1Y', assetFilter:null, overrides:storage.get('nestegg:asset-categories:v1', {}), liabilityView:'lender'};
+  const state = {range:'1Y', assetFilter:null, config:JSON.parse(JSON.stringify(data.config)), liabilityView:'lender'};
   const tooltip = $('chart-tooltip');
   let historyCursor = 0;
 
@@ -29,9 +29,9 @@
     element.addEventListener('blur', hideTip);
   }
   function pieces(account) {
-    const override = state.overrides[account.id];
+    const override = state.config.accounts[account.id]?.category;
     if (override) return [{category:override, amount:account.balance, label:account.name}];
-    if (account.allocations.length) return account.allocations;
+    if (account.source_allocations.length) return account.source_allocations;
     return [{category:account.category, amount:account.balance, label:account.name}];
   }
   function assetItems() {
@@ -185,12 +185,12 @@
     const assets = [], liabilities = [];
     data.accounts.forEach(account => {
       if (account.balance >= 0) pieces(account).forEach(piece => {
-        assets.push({name:account.allocations.length && !state.overrides[account.id] ? piece.label : account.name,
-          detail:account.allocations.length && !state.overrides[account.id] ? account.name : '',
+        assets.push({name:account.source_allocations.length && !state.config.accounts[account.id]?.category ? piece.label : account.name,
+          detail:account.source_allocations.length && !state.config.accounts[account.id]?.category ? account.name : '',
           institution:account.institution, type:account.type, category:piece.category, balance:piece.amount,
-          note:account.allocations.length && !state.overrides[account.id]
+          note:account.source_allocations.length && !state.config.accounts[account.id]?.category
             ? [account.classification_note, piece.note].filter(Boolean).join(' · ')
-            : state.overrides[account.id] ? 'Report classification override' : account.classification_note});
+            : state.config.accounts[account.id]?.category ? 'Report classification override' : account.classification_note});
       });
       else liabilities.push({name:account.name, institution:account.institution, type:account.type,
         balance:account.balance, note:''});
@@ -233,20 +233,20 @@
 
   function openClassifications() {
     $('classification-rows').innerHTML = data.accounts.filter(a=>a.balance>0).map(a => {
-      const current = state.overrides[a.id] || a.category;
-      return `<label class="classification-row"><div>${escapeHTML(a.name)}<small>${money(a.balance,true)}${a.allocations.length ? ' · statement contains multiple tax sources' : ''}</small></div><select data-account="${escapeHTML(a.id)}" aria-label="Category for ${escapeHTML(a.name)}">${a.allocations.length ? `<option value="mixed" ${current==='mixed'?'selected':''}>Keep statement split</option>` : ''}${Object.entries(data.categories).map(([id,label])=>`<option value="${id}" ${current===id?'selected':''}>${escapeHTML(label)}</option>`).join('')}</select></label>`;
+      const current = state.config.accounts[a.id]?.category || (a.source_allocations.length ? 'mixed' : a.category);
+      return `<label class="classification-row"><div>${escapeHTML(a.name)}<small>${money(a.balance,true)}${a.source_allocations.length ? ' · statement contains multiple tax sources' : ''}</small></div><select data-account="${escapeHTML(a.id)}" aria-label="Category for ${escapeHTML(a.name)}">${a.source_allocations.length ? `<option value="mixed" ${current==='mixed'?'selected':''}>Keep statement split</option>` : ''}${Object.entries(data.categories).map(([id,label])=>`<option value="${id}" ${current===id?'selected':''}>${escapeHTML(label)}</option>`).join('')}</select></label>`;
     }).join('');
     $('classification-dialog').showModal();
   }
   $('save-classifications').addEventListener('click', () => {
     $('classification-rows').querySelectorAll('select').forEach(select => {
-      if (select.value === 'mixed') delete state.overrides[select.dataset.account];
-      else state.overrides[select.dataset.account] = select.value;
+      const setting = state.config.accounts[select.dataset.account] ||= {};
+      if (select.value === 'mixed') delete setting.category;
+      else setting.category = select.value;
     });
-    storage.set('nestegg:asset-categories:v1', state.overrides);
     $('classification-dialog').close(); renderAssets(); renderAccounts(); renderCoverage();
   });
-  $('reset-classifications').addEventListener('click', () => {state.overrides={};storage.set('nestegg:asset-categories:v1',{});$('classification-dialog').close();renderAssets();renderAccounts();renderCoverage();});
+  $('reset-classifications').addEventListener('click', () => {state.config=JSON.parse(JSON.stringify(data.config));$('classification-dialog').close();renderAssets();renderAccounts();renderCoverage();});
   $('classify-button').addEventListener('click', openClassifications);
   $('coverage-button').addEventListener('click', () => $('coverage-dialog').showModal());
   document.querySelectorAll('[data-close-dialog]').forEach(b=>b.addEventListener('click', () => $(b.dataset.closeDialog).close()));
@@ -261,9 +261,17 @@
   });
   window.addEventListener('afterprint', () => {printGroups.forEach(({group, open}) => {group.open = open;});});
   $('print-button').addEventListener('click', () => window.print());
+  function downloadJSON(value, filename) {
+    const href = URL.createObjectURL(new Blob([JSON.stringify(value,null,2)], {type:'application/json'}));
+    const a = document.createElement('a'); a.href = href; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  }
+  $('download-settings').addEventListener('click', () => downloadJSON(state.config, 'dashboard_config.json'));
   $('download-button').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({...data, category_overrides:state.overrides},null,2)], {type:'application/json'});
-    const href = URL.createObjectURL(blob), a=document.createElement('a');a.href=href;a.download=`nestegg-${data.as_of}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+    const accounts = data.accounts.map(account => ({...account,
+      category:state.config.accounts[account.id]?.category || (account.source_allocations.length ? 'mixed' : account.category),
+      allocations:state.config.accounts[account.id]?.category ? [] : account.source_allocations}));
+    downloadJSON({...data, accounts, config:state.config}, `nestegg-${data.as_of}.json`);
   });
   const storedTheme=storage.get('nestegg:theme','light');document.documentElement.dataset.theme=storedTheme;
   $('theme-button').addEventListener('click',()=>{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=theme;storage.set('nestegg:theme',theme);$('theme-button').setAttribute('aria-label',`Switch to ${theme==='dark'?'light':'dark'} theme`);});

@@ -31,7 +31,7 @@ reports, and preview screenshots belong in git-ignored `profiles/`.
   tax-deferred, tax-free, after-tax, and unclassified. Each group starts collapsed,
   showing its category and subtotal; expand it to see accounts. Mixed accounts
   appear under their source categories without duplicating the full balance.
-- Local category adjustments, theme switch, print styles, and normalized data export.
+- Exportable category settings, theme switch, print styles, and normalized data export.
 
 Account classifications can be changed in the report. Changes affect that browser's
 view and are saved in local storage; they do not update Monarch. The data download
@@ -193,6 +193,12 @@ editing the snapshot:
 ```json
 {"accounts": {"ACCOUNT_ID": {"category": "after_tax"}, "LOAN_ID": {"apr_percent": 5, "monthly_payment": 250}}}
 ```
+
+Dashboard edits use this same `accounts[id].category` structure. Apply edits, then
+choose **Download settings** and save `dashboard_config.json` alongside the snapshot,
+or upload it under **Classification settings** in retirement. Account classifications
+are no longer read from browser storage. **Reset edits** restores the configuration
+embedded when the dashboard was generated. Data exports also include this configuration.
 
 Pass it with `--config profiles/dashboard_config.json`. Real balances continue to
 come from Monarch. Local assumptions do not write to external accounts.
